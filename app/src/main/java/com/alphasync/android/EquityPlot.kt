@@ -1,5 +1,6 @@
 package com.alphasync.android
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -146,10 +147,10 @@ private fun PlotWithAxes(
     val span = series.end - series.start
     val start = series.start + (span * window.start.toDouble()).toLong()
     val visibleSpan = span * window.length.toDouble()
-    val end = start + visibleSpan.toLong()
+    val end = start + visibleSpan
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneOffset.UTC) }
     val startLabel = dateFormat.format(Instant.ofEpochSecond(start))
-    val endLabel = dateFormat.format(Instant.ofEpochSecond(end))
+    val endLabel = dateFormat.format(Instant.ofEpochSecond(end.toLong()))
     val labels = remember(low, high) {
         val format = NumberFormat.getNumberInstance().apply {
             maximumFractionDigits = if (high - low < 0.1) 4 else 2
@@ -180,13 +181,11 @@ private fun PlotWithAxes(
                 Modifier.weight(1f).fillMaxHeight().clip(shape)
                     .then(plotGesture)
                     .drawWithCache {
+                        val started = System.nanoTime()
                         val paths = series.lines.map { line ->
                             Path().apply {
-                                val left = line.points.binarySearchBy(start) { it.time }
-                                val first = (if (left < 0) -left - 2 else left - 1).coerceAtLeast(0)
                                 var connected = false
-                                for (index in first until line.points.size) {
-                                    val point = line.points[index]
+                                forEachPlotPoint(line.points, start, end, size.width.toInt().coerceAtLeast(1)) { point ->
                                     val value = point.value
                                     if (value == null) {
                                         connected = false
@@ -196,9 +195,11 @@ private fun PlotWithAxes(
                                         if (connected) lineTo(x, y) else moveTo(x, y)
                                         connected = true
                                     }
-                                    if (point.time > end) break
                                 }
                             }
+                        }
+                        if (BuildConfig.DEBUG) {
+                            Log.d("AlphaSyncChart", "path_prepare_ms=${(System.nanoTime() - started) / 1_000_000}")
                         }
                         val curveStroke = Stroke(2.dp.toPx())
                         onDrawBehind {

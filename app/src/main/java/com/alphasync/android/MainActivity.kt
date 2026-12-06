@@ -1,6 +1,7 @@
 package com.alphasync.android
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import java.io.File
 import java.util.zip.GZIPInputStream
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity() {
                 }
             },
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
+            chartCacheDirectory = File(cacheDir, "equity-points-v1"),
+            chartTiming = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
         )
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {

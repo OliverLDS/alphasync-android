@@ -76,3 +76,55 @@ private fun timestamp(raw: String): Long = try {
 } catch (_: DateTimeParseException) {
     throw JSONException("Invalid equity timestamp")
 }
+
+/** Emits first, last, minimum and maximum per screen column in timestamp order. */
+internal fun forEachPlotPoint(
+    points: List<EquityPoint>,
+    start: Long,
+    end: Double,
+    columns: Int,
+    emit: (EquityPoint) -> Unit,
+) {
+    val left = points.binarySearchBy(start) { it.time }
+    val from = (if (left < 0) -left - 2 else left - 1).coerceAtLeast(0)
+    var first = -1
+    var last = -1
+    var min = -1
+    var max = -1
+    var bucket = 0
+
+    fun flush() {
+        if (first < 0) return
+        emit(points[first])
+        val earlier = minOf(min, max)
+        val later = maxOf(min, max)
+        if (earlier > first && earlier < last) emit(points[earlier])
+        if (later > earlier && later < last) emit(points[later])
+        if (last > first) emit(points[last])
+        first = -1
+    }
+
+    for (index in from until points.size) {
+        val point = points[index]
+        val value = point.value
+        if (value == null) {
+            flush()
+            emit(point)
+        } else {
+            val column = ((point.time - start) / (end - start) * columns).toInt()
+            if (column != bucket) flush()
+            if (first < 0) {
+                first = index
+                min = index
+                max = index
+                bucket = column
+            } else {
+                if (value < checkNotNull(points[min].value)) min = index
+                if (value > checkNotNull(points[max].value)) max = index
+            }
+            last = index
+        }
+        if (point.time > end) break
+    }
+    flush()
+}

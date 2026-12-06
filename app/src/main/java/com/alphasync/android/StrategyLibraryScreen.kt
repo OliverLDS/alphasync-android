@@ -340,15 +340,12 @@ private fun Chart(
     var attempt by remember(path) { mutableIntStateOf(0) }
     val chartState = key(path, entry.pointsPath, isSnapshot, attempt) {
         val state by produceState<LoadState<ChartContent>>(LoadState.Loading, repository) {
-            val series = entry.pointsPath?.let { pointsPath ->
-                try {
-                    val bytes = withContext(Dispatchers.IO) { repository.loadChart(pointsPath, isSnapshot) }
-                    withContext(Dispatchers.Default) { parseEquitySeries(bytes, entry.id, tab) }
-                } catch (_: IOException) {
-                    null
-                } catch (_: JSONException) {
-                    null
-                }
+            val series = try {
+                repository.loadEquitySeries(entry, tab, isSnapshot)
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
             }
             value = if (series != null) {
                 LoadState.Ready(ChartContent.Points(series))

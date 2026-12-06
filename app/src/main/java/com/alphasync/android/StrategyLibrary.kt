@@ -1,9 +1,12 @@
 package com.alphasync.android
 
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -51,7 +54,10 @@ class StrategyLibraryRepository(
     private val published: AssetSource,
     private val snapshot: AssetSource,
     private val fixtureOnly: Boolean = false,
+    chartCacheDirectory: File? = null,
+    private val chartTiming: (String) -> Unit = {},
 ) {
+    private val chartCache = EquitySeriesCache(chartCacheDirectory)
     // Call from an I/O dispatcher. A fallback keeps the JSON and all its charts on the same source.
     fun load(tab: LibraryTab): StrategyLibrary {
         if (!fixtureOnly) {
@@ -68,6 +74,54 @@ class StrategyLibraryRepository(
 
     fun loadChart(path: String, isSnapshot: Boolean): ByteArray =
         (if (isSnapshot) snapshot else published).read(path)
+
+    internal suspend fun loadEquitySeries(entry: StrategyEntry, tab: LibraryTab, isSnapshot: Boolean): EquitySeries? {
+        val path = entry.pointsPath ?: return null
+        val key = "${if (isSnapshot) "snapshot" else "published"}:${tab.timeframe}:${entry.id}:$path"
+        chartCache.readMemory(key)?.let {
+            chartTiming("source=memory")
+            return it
+        }
+
+        if (!isSnapshot) {
+            val cached = withContext(Dispatchers.IO) { chartCache.readDisk(path) }
+            if (cached != null) {
+                try {
+                    val series = decodePoints(cached, entry, tab, "disk")
+                    chartCache.remember(key, series)
+                    return series
+                } catch (_: JSONException) {
+                    withContext(Dispatchers.IO) { chartCache.removeDisk(path) }
+                }
+            }
+        }
+
+        val source = if (isSnapshot) "snapshot" else "network"
+        val started = System.nanoTime()
+        val bytes = try {
+            withContext(Dispatchers.IO) { loadChart(path, isSnapshot) }
+        } catch (error: IOException) {
+            chartTiming("source=$source read_failed_ms=${(System.nanoTime() - started) / 1_000_000}")
+            throw error
+        }
+        chartTiming("source=$source read_ms=${(System.nanoTime() - started) / 1_000_000} decoded_bytes=${bytes.size}")
+        val series = decodePoints(bytes, entry, tab, source)
+        chartCache.remember(key, series)
+        if (!isSnapshot) withContext(Dispatchers.IO) { chartCache.writeDisk(path, bytes) }
+        return series
+    }
+
+    private suspend fun decodePoints(
+        bytes: ByteArray,
+        entry: StrategyEntry,
+        tab: LibraryTab,
+        source: String,
+    ): EquitySeries = withContext(Dispatchers.Default) {
+        val started = System.nanoTime()
+        val series = parseEquitySeries(bytes, entry.id, tab)
+        chartTiming("source=$source parse_ms=${(System.nanoTime() - started) / 1_000_000}")
+        series
+    }
 
     private fun loadFrom(tab: LibraryTab, source: AssetSource, isSnapshot: Boolean): StrategyLibrary {
         val libraryPath = when (tab) {
@@ -205,14 +259,15 @@ internal fun readPublishedAsset(path: String): ByteArray {
     }
 }
 
+internal const val MAX_ASSET_BYTES = 4 * 1024 * 1024
+
 private fun InputStream.readBounded(): ByteArray {
-    val maxBytes = 4 * 1024 * 1024
     val output = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
         val count = read(buffer)
         if (count == -1) return output.toByteArray()
-        if (output.size() + count > maxBytes) throw IOException("Asset exceeds 4 MiB")
+        if (output.size() + count > MAX_ASSET_BYTES) throw IOException("Asset exceeds 4 MiB")
         output.write(buffer, 0, count)
     }
 }

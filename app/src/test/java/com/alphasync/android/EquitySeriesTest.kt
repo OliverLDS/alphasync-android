@@ -1,25 +1,26 @@
 package com.alphasync.android
 
+import java.io.IOException
 import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.runBlocking
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class EquitySeriesTest {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     @Test
     fun readsRealPointAssetsForBothTabs() {
         val repository = StrategyLibraryRepository(
             published = AssetSource { error("Expected an offline fixture") },
-            snapshot = AssetSource { path ->
-                val compressed = "/curve-points/" in path
-                val asset = "/snapshot$path" + if (compressed) ".gz" else ""
-                checkNotNull(javaClass.getResourceAsStream(asset)).use { stream ->
-                    if (compressed) GZIPInputStream(stream).use { it.readBytes() } else stream.readBytes()
-                }
-            },
+            snapshot = AssetSource(::readFixture),
             fixtureOnly = true,
         )
         for (tab in LibraryTab.entries) {
@@ -67,5 +68,58 @@ class EquitySeriesTest {
         assertEquals(ChartWindow(0f, 0.5f), zoomed.transform(1f, pan = 1f))
         assertEquals(ChartWindow(0.5f, 0.5f), zoomed.transform(1f, pan = -1f))
         assertEquals(ChartWindow(), zoomed.transform(0.5f))
+    }
+
+    @Test
+    fun immutablePointAssetsAreReusedAndCorruptCacheIsRefetched() = runBlocking {
+        val folder = temporaryFolder.newFolder()
+        var downloads = 0
+        fun repository() = StrategyLibraryRepository(
+            published = AssetSource { path ->
+                downloads++
+                readFixture(path)
+            },
+            snapshot = AssetSource(::readFixture),
+            fixtureOnly = true,
+            chartCacheDirectory = folder,
+        )
+        val tab = LibraryTab.FOUR_HOUR
+        val first = repository()
+        val entry = first.load(tab).entries.single { it.pointsPath != null }
+        val downloaded = first.loadEquitySeries(entry, tab, isSnapshot = false)
+        assertTrue(downloaded != null)
+        assertEquals(downloaded, first.loadEquitySeries(entry, tab, isSnapshot = false))
+        assertEquals(downloaded, repository().loadEquitySeries(entry, tab, isSnapshot = false))
+        assertEquals(1, downloads)
+
+        val next = entry.copy(pointsPath = entry.pointsPath + ".new")
+        assertThrows(IOException::class.java) {
+            runBlocking { repository().loadEquitySeries(next, tab, isSnapshot = false) }
+        }
+        assertEquals(2, downloads)
+
+        checkNotNull(folder.listFiles()).single().writeText("bad data")
+        assertEquals(downloaded, repository().loadEquitySeries(entry, tab, isSnapshot = false))
+        assertEquals(3, downloads)
+    }
+
+    @Test
+    fun screenColumnsKeepExtremesAndDoNotJoinAcrossGaps() {
+        val points = listOf(1.0, 3.0, 2.0, 0.5, 0.9, null, 2.0, 2.5)
+            .mapIndexed { time, value -> EquityPoint(time.toLong(), value) }
+        val drawn = buildList {
+            forEachPlotPoint(points, 0, 20.0, 1) { add(it) }
+        }
+        assertEquals(listOf(0L, 1L, 3L, 4L, 5L, 6L, 7L), drawn.map { it.time })
+        assertNull(drawn[4].value)
+    }
+
+    private fun readFixture(path: String): ByteArray {
+        val compressed = "/curve-points/" in path
+        val asset = "/snapshot$path" + if (compressed) ".gz" else ""
+        val stream = javaClass.getResourceAsStream(asset) ?: throw IOException("Missing fixture $path")
+        return stream.use {
+            if (compressed) GZIPInputStream(it).use { gzip -> gzip.readBytes() } else it.readBytes()
+        }
     }
 }

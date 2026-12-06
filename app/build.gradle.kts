@@ -21,8 +21,8 @@ android {
         applicationId = "com.alphasync.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.2.1"
         buildConfigField("boolean", "FIXTURE_ONLY", fixtureOnly.get().toString())
     }
 
