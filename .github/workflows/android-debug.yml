@@ -1,9 +1,6 @@
 name: Android debug APK
 
 'on':
-  push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/android-debug.yml']
   workflow_dispatch:
     inputs:
       fixture_only:
