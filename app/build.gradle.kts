@@ -8,6 +8,10 @@ plugins {
 }
 
 val fixtureOnly = providers.gradleProperty("fixtureOnly").map(String::toBooleanStrict).orElse(false)
+val robolectricRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
 
 android {
     namespace = "com.alphasync.android"
@@ -40,7 +44,11 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    inputs.files(robolectricRuntime)
+    systemProperty("robolectric.offline", "true")
+    doFirst {
+        systemProperty("robolectric.dependency.dir", robolectricRuntime.singleFile.parent)
+    }
     testLogging.exceptionFormat = TestExceptionFormat.FULL
 }
 
@@ -56,4 +64,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
 }
