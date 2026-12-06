@@ -1,8 +1,8 @@
 {
   "schema_version": "1.1",
   "library_id": "crypto-perpetual-4h",
-  "generated_at": "2026-12-06T06:31:40Z",
-  "data_as_of": "2026-12-05",
+  "generated_at": "2026-12-06T16:42:04Z",
+  "data_as_of": "2026-12-06",
   "timeframe": "4h",
   "data_source": "Investdatar completed confirmed OKX perpetual candles",
   "backtest_engine": "strategyr::backtest_rcpp",
@@ -89,7 +89,9 @@
         "final_equity": 4608391.2895
       },
       "highlighted": true,
-      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/buy-hold-crypto-perpetual-sol-usdt.svg"
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/buy-hold-crypto-perpetual-sol-usdt.svg",
+      "equity_curve_points": "/generated/strategy-library/crypto-perpetual-4h/curve-points/v1/buy-hold-crypto-perpetual-sol-usdt-d60db5e2d8cf723fc225.json",
+      "equity_curve_overview": "/generated/strategy-library/crypto-perpetual-4h/curve-overviews/v1/buy-hold-crypto-perpetual-sol-usdt-ce180bf6b8e11d6eecb9.json"
     },
     {
       "id": "buy_hold--crypto.perpetual.bnb-usdt",
@@ -163,7 +165,8 @@
       },
       "highlighted": true,
       "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-eth-usdt.svg",
-      "equity_curve_points": "/generated/strategy-library/crypto-perpetual-4h/curve-points/v1/adaptive-momentum-crypto-perpetual-eth-usdt-f9a2d466edd050b8dce2.json"
+      "equity_curve_points": "/generated/strategy-library/crypto-perpetual-4h/curve-points/v1/adaptive-momentum-crypto-perpetual-eth-usdt-b2aa3a1f6c6f25794928.json",
+      "equity_curve_overview": "/generated/strategy-library/crypto-perpetual-4h/curve-overviews/v1/adaptive-momentum-crypto-perpetual-eth-usdt-7d5aa2b366c097f3795d.json"
     },
     {
       "id": "adaptive_momentum--crypto.perpetual.xrp-usdt",
@@ -188,7 +191,9 @@
         "final_equity": 3082187.3256
       },
       "highlighted": true,
-      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-xrp-usdt.svg"
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-xrp-usdt.svg",
+      "equity_curve_points": "/generated/strategy-library/crypto-perpetual-4h/curve-points/v1/adaptive-momentum-crypto-perpetual-xrp-usdt-b490482e5a0f8bc0bff9.json",
+      "equity_curve_overview": "/generated/strategy-library/crypto-perpetual-4h/curve-overviews/v1/adaptive-momentum-crypto-perpetual-xrp-usdt-21dc50495feca25d8289.json"
     }
   ],
   "curve_points_schema_version": "1.0"

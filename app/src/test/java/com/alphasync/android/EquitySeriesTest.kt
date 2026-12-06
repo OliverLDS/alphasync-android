@@ -17,7 +17,7 @@ class EquitySeriesTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun readsRealPointAssetsForBothTabs() {
+    fun everyBundledHighlightedEntryLoadsNativeChartData() = runBlocking {
         val repository = StrategyLibraryRepository(
             published = AssetSource { error("Expected an offline fixture") },
             snapshot = AssetSource(::readFixture),
@@ -25,14 +25,18 @@ class EquitySeriesTest {
         )
         for (tab in LibraryTab.entries) {
             val library = repository.load(tab)
-            val entry = library.entries.single { it.pointsPath != null }
-            val points = repository.loadChart(checkNotNull(entry.pointsPath), library.isSnapshot)
-            val curve = parseEquitySeries(points, entry.id, tab)
-            assertEquals("evaluated_1", curve.lines.first().role)
-            assertTrue(curve.lines.first().points.size > 2_000)
-            assertTrue(curve.high > curve.low)
-            assertThrows(JSONException::class.java) { parseEquitySeries(points, "wrong-entry", tab) }
-            assertTrue(library.entries.any { it.chartPath != null && it.pointsPath == null })
+            val highlighted = library.entries.filter { it.chartPath != null }
+            assertEquals(3, highlighted.size)
+            for (entry in highlighted) {
+                val points = repository.loadChart(checkNotNull(entry.pointsPath), library.isSnapshot)
+                val curve = parseEquitySeries(points, entry.id, tab)
+                val initial = checkNotNull(repository.loadInitialEquitySeries(entry, tab, library.isSnapshot))
+                assertEquals(tab == LibraryTab.FOUR_HOUR, initial.isOverview)
+                assertEquals("evaluated_1", curve.lines.first().role)
+                assertTrue(curve.lines.first().points.size > 2_000)
+                assertTrue(curve.high > curve.low)
+                assertThrows(JSONException::class.java) { parseEquitySeries(points, "wrong-entry", tab) }
+            }
         }
     }
 
@@ -85,7 +89,7 @@ class EquitySeriesTest {
         )
         val tab = LibraryTab.FOUR_HOUR
         val first = repository()
-        val entry = first.load(tab).entries.single { it.pointsPath != null }
+        val entry = first.load(tab).entries.first { it.pointsPath != null }
         val downloaded = first.loadEquitySeries(entry, tab, isSnapshot = false)
         assertTrue(downloaded != null)
         assertEquals(downloaded, first.loadEquitySeries(entry, tab, isSnapshot = false))
@@ -115,7 +119,7 @@ class EquitySeriesTest {
     }
 
     private fun readFixture(path: String): ByteArray {
-        val compressed = "/curve-points/" in path
+        val compressed = "/curve-points/" in path || "/curve-overviews/" in path
         val asset = "/snapshot$path" + if (compressed) ".gz" else ""
         val stream = javaClass.getResourceAsStream(asset) ?: throw IOException("Missing fixture $path")
         return stream.use {

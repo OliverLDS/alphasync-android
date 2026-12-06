@@ -1,7 +1,7 @@
 {
   "schema_version": "1.2",
   "library_id": "daily-deterministic-1d",
-  "generated_at": "2026-12-06T06:29:28Z",
+  "generated_at": "2026-12-06T12:25:24Z",
   "data_as_of": "2026-12-04",
   "timeframe": "1d",
   "data_source": "Investdatar completed daily Yahoo OHLC",
@@ -278,7 +278,8 @@
         "maximum_drawdown": 0.0665
       },
       "highlighted": true,
-      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/bollinger-revert-eem.svg"
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/bollinger-revert-eem.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/fixture/strategy-library/curve-points/v1/bollinger-revert-eem.json"
     },
     {
       "id": "portfolio--equal_weight_rebalance",
@@ -325,7 +326,8 @@
         "maximum_drawdown": 0.0874
       },
       "highlighted": true,
-      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/portfolio-equal-weight-rebalance.svg"
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/portfolio-equal-weight-rebalance.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/fixture/strategy-library/curve-points/v1/portfolio-equal-weight-rebalance.json"
     }
   ],
   "availability": {
