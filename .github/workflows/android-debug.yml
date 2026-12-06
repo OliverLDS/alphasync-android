@@ -1,9 +1,6 @@
 name: Android debug APK
 
 'on':
-  push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/android-debug.yml']
   workflow_dispatch:
     inputs:
       fixture_only:
@@ -36,7 +33,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Test and build
         env:
-          FIXTURE_ONLY: ${{ (github.event_name == 'push' || inputs.fixture_only) && 'true' || 'false' }}
+          FIXTURE_ONLY: ${{ inputs.fixture_only && 'true' || 'false' }}
         run: gradle --no-daemon -PfixtureOnly="$FIXTURE_ONLY" :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
