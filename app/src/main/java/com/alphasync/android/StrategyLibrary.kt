@@ -164,6 +164,7 @@ internal const val FOUR_HOUR_PATH = "$FOUR_HOUR_ROOT/strategy-library-4h.json"
 
 private val dailyReleasePath = Regex("/generated/tradesimr/releases/[A-Za-z0-9-]+/strategy-library\\.json")
 private val svgName = Regex("[A-Za-z0-9-]+\\.svg")
+private const val HASHED_JSON_SUFFIX = "-[a-f0-9]{20}\\.json"
 
 internal fun dailyPath(json: String): String {
     val pointer = JSONObject(json)
@@ -217,14 +218,14 @@ internal fun parseLibrary(
         val chartSlug = curve?.substringAfterLast('/')?.removeSuffix(".svg")
         val chartRoot = curve?.substringBeforeLast("/equity-curves/")
         val pointsPath = if (supportsPoints && chartSlug != null && chartRoot != null) {
-            val ending = if (tab == LibraryTab.DAILY) "\\.json" else "-[a-f0-9]{20}\\.json"
+            val ending = if (tab == LibraryTab.DAILY) "\\.json" else HASHED_JSON_SUFFIX
             val stem = Regex.escape("$chartRoot/curve-points/v1/$chartSlug")
             row.stringOrNull("equity_curve_points")?.takeIf { Regex(stem + ending).matches(it) }
         } else null
         val overviewPath = if (tab == LibraryTab.FOUR_HOUR && pointsPath != null) {
             val stem = Regex.escape("$chartRoot/curve-overviews/v1/$chartSlug")
             row.stringOrNull("equity_curve_overview")
-                ?.takeIf { Regex(stem + "-[a-f0-9]{1,64}\\.json").matches(it) }
+                ?.takeIf { Regex(stem + HASHED_JSON_SUFFIX).matches(it) }
         } else null
         StrategyEntry(
             id = id,

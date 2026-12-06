@@ -20,7 +20,7 @@ class EquityOverviewTest {
 
         assertTrue(initial.isOverview)
         assertEquals(listOf(OVERVIEW), fixture.requests)
-        assertEquals(2, initial.series.lines.first().points.size)
+        assertTrue(initial.series.lines.first().points.size in 2..4)
 
         val full = checkNotNull(fixture.repository.loadEquitySeries(entry, LibraryTab.FOUR_HOUR, false))
         assertTrue(full.lines.first().points.size > 2_000)
@@ -46,7 +46,13 @@ class EquityOverviewTest {
 
     @Test
     fun oldLibrariesAndUnsafeOverviewLinksUseFullDetailByDefault() = runBlocking {
-        for (link in listOf(null, "https://example.org/overview.json", OVERVIEW.replace("adaptive-momentum", "other"))) {
+        val invalidLinks = listOf(
+            null,
+            "https://example.org/overview.json",
+            OVERVIEW.replace("adaptive-momentum", "other"),
+            OVERVIEW.replace("0123456789abcdef0123", "abcdef"),
+        )
+        for (link in invalidLinks) {
             val fixture = ChartFixture(overviewLink = link)
             val entry = fixture.entry()
             assertNull(entry.overviewPath)
@@ -110,7 +116,12 @@ class EquityOverviewTest {
             for (i in 0 until series.length()) {
                 val line = series.getJSONObject(i)
                 val points = line.getJSONArray("points")
-                line.put("points", JSONArray().put(points.getJSONObject(0)).put(points.getJSONObject(points.length() - 1)))
+                val indices = 0 until points.length()
+                val low = indices.minBy { points.getJSONObject(it).getDouble("value") }
+                val high = indices.maxBy { points.getJSONObject(it).getDouble("value") }
+                val kept = JSONArray()
+                sortedSetOf(0, low, high, indices.last).forEach { kept.put(points.getJSONObject(it)) }
+                line.put("points", kept)
             }
             return json.toString().encodeToByteArray()
         }
