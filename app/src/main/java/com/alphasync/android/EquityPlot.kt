@@ -21,7 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,14 +42,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.io.IOException
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import org.json.JSONException
+
+private sealed interface FullChart {
+    data object Loading : FullChart
+    data object Unavailable : FullChart
+    data class Ready(val series: EquitySeries) : FullChart
+}
 
 @Composable
-internal fun EquityPlot(series: EquitySeries, title: String) {
+internal fun EquityPlot(
+    series: EquitySeries,
+    title: String,
+    loadFull: (suspend () -> EquitySeries?)? = null,
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         PlotLegend(series)
@@ -61,6 +75,23 @@ internal fun EquityPlot(series: EquitySeries, title: String) {
         ) {
             Surface(Modifier.fillMaxSize()) {
                 var window by remember(series) { mutableStateOf(ChartWindow()) }
+                var attempt by remember { mutableIntStateOf(0) }
+                val full = if (loadFull == null) {
+                    FullChart.Ready(series)
+                } else {
+                    val state by produceState<FullChart>(FullChart.Loading, series, attempt) {
+                        value = FullChart.Loading
+                        value = try {
+                            loadFull()?.let { FullChart.Ready(it) } ?: FullChart.Unavailable
+                        } catch (_: IOException) {
+                            FullChart.Unavailable
+                        } catch (_: JSONException) {
+                            FullChart.Unavailable
+                        }
+                    }
+                    state
+                }
+                val expandedSeries = (full as? FullChart.Ready)?.series ?: series
                 Column(
                     Modifier.safeDrawingPadding().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -69,9 +100,9 @@ internal fun EquityPlot(series: EquitySeries, title: String) {
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { expanded = false }) { Text("Close") }
                     }
-                    PlotLegend(series)
+                    PlotLegend(expandedSeries)
                     PlotWithAxes(
-                        series,
+                        expandedSeries,
                         window,
                         Modifier.fillMaxWidth().weight(1f),
                         plotGesture = Modifier.pointerInput(series) {
@@ -82,6 +113,14 @@ internal fun EquityPlot(series: EquitySeries, title: String) {
                             }
                         },
                     )
+                    when (full) {
+                        FullChart.Loading -> Text("Loading full detail…", style = MaterialTheme.typography.bodySmall)
+                        FullChart.Unavailable -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Showing overview", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { attempt++ }) { Text("Retry full detail") }
+                        }
+                        is FullChart.Ready -> Unit
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(
                             onClick = { window = window.transform(1.6f) },

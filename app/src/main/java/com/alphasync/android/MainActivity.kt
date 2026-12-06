@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         val repository = StrategyLibraryRepository(
             published = AssetSource(::readPublishedAsset),
             snapshot = AssetSource { path ->
-                if ("/curve-points/" in path) {
+                if ("/curve-points/" in path || "/curve-overviews/" in path) {
                     assets.open("snapshot$path.gz").use { asset ->
                         GZIPInputStream(asset).use { it.readBytes() }
                     }

@@ -13,6 +13,8 @@ internal data class EquitySeries(
     val high: Double,
 )
 
+internal data class InitialEquitySeries(val series: EquitySeries, val isOverview: Boolean)
+
 internal data class EquityLine(val role: String, val label: String, val points: List<EquityPoint>)
 
 internal data class EquityPoint(val time: Long, val value: Double?)

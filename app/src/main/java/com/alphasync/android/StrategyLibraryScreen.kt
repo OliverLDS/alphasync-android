@@ -61,7 +61,7 @@ private sealed interface LoadState<out T> {
 }
 
 private sealed interface ChartContent {
-    data class Points(val series: EquitySeries) : ChartContent
+    data class Points(val initial: InitialEquitySeries) : ChartContent
     data class Svg(val bitmap: Bitmap) : ChartContent
 }
 
@@ -338,10 +338,10 @@ private fun Chart(
     repository: StrategyLibraryRepository,
 ) {
     var attempt by remember(path) { mutableIntStateOf(0) }
-    val chartState = key(path, entry.pointsPath, isSnapshot, attempt) {
+    val chartState = key(path, entry.pointsPath, entry.overviewPath, isSnapshot, attempt) {
         val state by produceState<LoadState<ChartContent>>(LoadState.Loading, repository) {
             val series = try {
-                repository.loadEquitySeries(entry, tab, isSnapshot)
+                repository.loadInitialEquitySeries(entry, tab, isSnapshot)
             } catch (_: IOException) {
                 null
             } catch (_: JSONException) {
@@ -365,7 +365,12 @@ private fun Chart(
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
         is LoadState.Ready -> when (val content = chartState.value) {
-            is ChartContent.Points -> EquityPlot(content.series, entry.name)
+            is ChartContent.Points -> {
+                val loadFull: (suspend () -> EquitySeries?)? = if (content.initial.isOverview) {
+                    { repository.loadEquitySeries(entry, tab, isSnapshot) }
+                } else null
+                EquityPlot(content.initial.series, entry.name, loadFull)
+            }
             is ChartContent.Svg -> {
                 val bitmap = content.bitmap
                 Image(

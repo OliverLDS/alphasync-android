@@ -33,6 +33,7 @@ data class StrategyEntry(
     val chartPath: String?,
     val selection: SelectionMetrics?,
     val pointsPath: String? = null,
+    val overviewPath: String? = null,
 )
 
 data class SelectionMetrics(
@@ -75,8 +76,33 @@ class StrategyLibraryRepository(
     fun loadChart(path: String, isSnapshot: Boolean): ByteArray =
         (if (isSnapshot) snapshot else published).read(path)
 
-    internal suspend fun loadEquitySeries(entry: StrategyEntry, tab: LibraryTab, isSnapshot: Boolean): EquitySeries? {
-        val path = entry.pointsPath ?: return null
+    internal suspend fun loadInitialEquitySeries(
+        entry: StrategyEntry,
+        tab: LibraryTab,
+        isSnapshot: Boolean,
+    ): InitialEquitySeries? {
+        val preview = entry.overviewPath?.let { path ->
+            try {
+                loadEquitySeriesAt(path, entry, tab, isSnapshot)
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+        }
+        if (preview != null) return InitialEquitySeries(preview, isOverview = true)
+        return loadEquitySeries(entry, tab, isSnapshot)?.let { InitialEquitySeries(it, isOverview = false) }
+    }
+
+    internal suspend fun loadEquitySeries(entry: StrategyEntry, tab: LibraryTab, isSnapshot: Boolean): EquitySeries? =
+        entry.pointsPath?.let { loadEquitySeriesAt(it, entry, tab, isSnapshot) }
+
+    private suspend fun loadEquitySeriesAt(
+        path: String,
+        entry: StrategyEntry,
+        tab: LibraryTab,
+        isSnapshot: Boolean,
+    ): EquitySeries {
         val key = "${if (isSnapshot) "snapshot" else "published"}:${tab.timeframe}:${entry.id}:$path"
         chartCache.readMemory(key)?.let {
             chartTiming("source=memory")
@@ -167,6 +193,7 @@ internal fun parseLibrary(
         LibraryTab.DAILY -> libraryPath.removeSuffix(".json") + "/equity-curves/"
         LibraryTab.FOUR_HOUR -> "$FOUR_HOUR_ROOT/equity-curves/"
     }
+    val supportsPoints = root.optString("curve_points_schema_version") == "1.0"
     val names = root.getJSONArray("strategy_definitions").objects().associate { definition ->
         definition.getString("id") to definition.stringOrNull("display_name")
     }
@@ -187,6 +214,18 @@ internal fun parseLibrary(
             LibraryTab.DAILY -> row.optJSONObject("selection")
             LibraryTab.FOUR_HOUR -> row.optJSONObject("aggregate")
         }
+        val chartSlug = curve?.substringAfterLast('/')?.removeSuffix(".svg")
+        val chartRoot = curve?.substringBeforeLast("/equity-curves/")
+        val pointsPath = if (supportsPoints && chartSlug != null && chartRoot != null) {
+            val ending = if (tab == LibraryTab.DAILY) "\\.json" else "-[a-f0-9]{20}\\.json"
+            val stem = Regex.escape("$chartRoot/curve-points/v1/$chartSlug")
+            row.stringOrNull("equity_curve_points")?.takeIf { Regex(stem + ending).matches(it) }
+        } else null
+        val overviewPath = if (tab == LibraryTab.FOUR_HOUR && pointsPath != null) {
+            val stem = Regex.escape("$chartRoot/curve-overviews/v1/$chartSlug")
+            row.stringOrNull("equity_curve_overview")
+                ?.takeIf { Regex(stem + "-[a-f0-9]{1,64}\\.json").matches(it) }
+        } else null
         StrategyEntry(
             id = id,
             name = row.stringOrNull("display_name") ?: names[strategyId] ?: strategyId,
@@ -196,14 +235,8 @@ internal fun parseLibrary(
             signal = row.stringOrNull("current_signal"),
             highlightRank = rank,
             chartPath = curve,
-            pointsPath = curve?.takeIf { root.optString("curve_points_schema_version") == "1.0" }?.let {
-                val stem = it.substringBeforeLast("/equity-curves/") +
-                    "/curve-points/v1/" + it.substringAfterLast('/').removeSuffix(".svg")
-                val ending = if (tab == LibraryTab.DAILY) "\\.json" else "-[a-f0-9]{20}\\.json"
-                row.stringOrNull("equity_curve_points")?.takeIf { path ->
-                    Regex(Regex.escape(stem) + ending).matches(path)
-                }
-            },
+            pointsPath = pointsPath,
+            overviewPath = overviewPath,
             selection = metrics?.takeIf { it.optBoolean("available") }?.let {
                 val seasons = it.optJSONArray("completed_season_ids") ?: row.optJSONArray("ranking_seasons")
                 SelectionMetrics(
