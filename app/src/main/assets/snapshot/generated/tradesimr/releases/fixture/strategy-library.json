@@ -1,0 +1,333 @@
+{
+  "schema_version": "1.2",
+  "library_id": "daily-deterministic-1d",
+  "generated_at": "2026-12-06T06:29:28Z",
+  "data_as_of": "2026-12-04",
+  "timeframe": "1d",
+  "data_source": "Investdatar completed daily Yahoo OHLC",
+  "backtest_engine": "strategyr::backtest_rcpp",
+  "strategy_definitions": [
+    {
+      "id": "buy_hold",
+      "display_name": "Constant Exposure"
+    },
+    {
+      "id": "bollinger_revert",
+      "display_name": "Bollinger Reversion"
+    },
+    {
+      "id": "equal_weight_rebalance",
+      "display_name": "Equal Weight Rebalance"
+    }
+  ],
+  "ranking": {
+    "metric": "zero-rate Sharpe ratio",
+    "historical_start_year": 2015,
+    "completed_seasons": [
+      2023,
+      2024,
+      2025
+    ],
+    "required_recent_completed_seasons": 3,
+    "top_n": 3,
+    "highlighted_entry_ids": [
+      "buy_hold--gld",
+      "bollinger_revert--eem",
+      "portfolio--equal_weight_rebalance"
+    ],
+    "tie_breakers": [
+      "lower maximum drawdown",
+      "stable identifier"
+    ]
+  },
+  "methodology": {
+    "currency": "USD"
+  },
+  "entries": [
+    {
+      "id": "buy_hold--tlt",
+      "strategy_id": "buy_hold",
+      "display_name": "Buy-and-Hold",
+      "strategy_family": "baseline",
+      "scope": "single_asset",
+      "canonical_symbol": "TLT",
+      "timeframe": "1d",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": -0.1405,
+        "final_equity": 1038367.3908,
+        "annualized_return": -0.0495,
+        "annualized_volatility": 0.1505,
+        "sharpe_zero_rate": -0.3288,
+        "maximum_drawdown": 0.2374
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": -0.1405,
+        "final_equity": 1038367.3908,
+        "annualized_return": -0.0495,
+        "annualized_volatility": 0.1505,
+        "sharpe_zero_rate": -0.3288,
+        "maximum_drawdown": 0.2374
+      },
+      "highlighted": false,
+      "equity_curve": null
+    },
+    {
+      "id": "buy_hold--gld",
+      "strategy_id": "buy_hold",
+      "display_name": "Buy-and-Hold",
+      "strategy_family": "baseline",
+      "scope": "single_asset",
+      "canonical_symbol": "GLD",
+      "timeframe": "1d",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 1.3165,
+        "final_equity": 8817529.0803,
+        "annualized_return": 0.3251,
+        "annualized_volatility": 0.1632,
+        "sharpe_zero_rate": 1.9917,
+        "maximum_drawdown": 0.1135
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 1.3165,
+        "final_equity": 8817529.0803,
+        "annualized_return": 0.3251,
+        "annualized_volatility": 0.1632,
+        "sharpe_zero_rate": 1.9917,
+        "maximum_drawdown": 0.1135
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/buy-hold-gld.svg"
+    },
+    {
+      "id": "buy_hold--eurusd-x",
+      "strategy_id": "buy_hold",
+      "display_name": "Buy-and-Hold",
+      "strategy_family": "baseline",
+      "scope": "single_asset",
+      "canonical_symbol": "EUR/USD",
+      "timeframe": "1d",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 779,
+        "return": 0.0968,
+        "final_equity": 964782.576,
+        "annualized_return": 0.0303,
+        "annualized_volatility": 0.0717,
+        "sharpe_zero_rate": 0.4231,
+        "maximum_drawdown": 0.0883
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 779,
+        "return": 0.0968,
+        "final_equity": 964782.576,
+        "annualized_return": 0.0303,
+        "annualized_volatility": 0.0717,
+        "sharpe_zero_rate": 0.4231,
+        "maximum_drawdown": 0.0883
+      },
+      "highlighted": false,
+      "equity_curve": null
+    },
+    {
+      "id": "buy_hold--eem",
+      "strategy_id": "buy_hold",
+      "display_name": "Buy-and-Hold",
+      "strategy_family": "baseline",
+      "scope": "single_asset",
+      "canonical_symbol": "EEM",
+      "timeframe": "1d",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 0.4305,
+        "final_equity": 4700123.2741,
+        "annualized_return": 0.1275,
+        "annualized_volatility": 0.1638,
+        "sharpe_zero_rate": 0.778,
+        "maximum_drawdown": 0.1863
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 0.4305,
+        "final_equity": 4700123.2741,
+        "annualized_return": 0.1275,
+        "annualized_volatility": 0.1638,
+        "sharpe_zero_rate": 0.778,
+        "maximum_drawdown": 0.1863
+      },
+      "highlighted": false,
+      "equity_curve": null
+    },
+    {
+      "id": "bollinger_revert--eem",
+      "strategy_id": "bollinger_revert",
+      "display_name": "Bollinger Reversion",
+      "strategy_family": "mean_reversion",
+      "scope": "single_asset",
+      "canonical_symbol": "EEM",
+      "timeframe": "1d",
+      "current_signal": "flat",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 0.6097,
+        "final_equity": 779422.962,
+        "annualized_return": 0.1729,
+        "annualized_volatility": 0.1132,
+        "sharpe_zero_rate": 1.528,
+        "maximum_drawdown": 0.0665
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 752,
+        "return": 0.6097,
+        "final_equity": 779422.962,
+        "annualized_return": 0.1729,
+        "annualized_volatility": 0.1132,
+        "sharpe_zero_rate": 1.528,
+        "maximum_drawdown": 0.0665
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/bollinger-revert-eem.svg"
+    },
+    {
+      "id": "portfolio--equal_weight_rebalance",
+      "strategy_id": "equal_weight_rebalance",
+      "display_name": "Equal Weight Rebalance",
+      "strategy_family": "portfolio_allocation",
+      "scope": "multi_asset",
+      "canonical_symbol": null,
+      "timeframe": "1d",
+      "current_signal": "portfolio active",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "selection": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 1096,
+        "return": 0.5895,
+        "final_equity": 3703161.992,
+        "annualized_return": 0.1124,
+        "annualized_volatility": 0.0837,
+        "sharpe_zero_rate": 1.3436,
+        "maximum_drawdown": 0.0874
+      },
+      "aggregate": {
+        "available": true,
+        "completed_season_ids": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "observation_count": 1096,
+        "return": 0.5895,
+        "final_equity": 3703161.992,
+        "annualized_return": 0.1124,
+        "annualized_volatility": 0.0837,
+        "sharpe_zero_rate": 1.3436,
+        "maximum_drawdown": 0.0874
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/portfolio-equal-weight-rebalance.svg"
+    }
+  ],
+  "availability": {
+    "historical_evidence": "Completed seasons only; variable historical universes return explicit unavailable records."
+  }
+}

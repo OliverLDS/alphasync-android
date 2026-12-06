@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.1",
+  "library_id": "crypto-perpetual-4h",
+  "generated_at": "2026-12-06T06:31:40Z",
+  "data_as_of": "2026-12-05",
+  "timeframe": "4h",
+  "data_source": "Investdatar completed confirmed OKX perpetual candles",
+  "backtest_engine": "strategyr::backtest_rcpp",
+  "strategy_definitions": [
+    {
+      "id": "buy_hold",
+      "display_name": "Constant Exposure"
+    },
+    {
+      "id": "adaptive_momentum",
+      "display_name": "Adaptive Momentum"
+    }
+  ],
+  "ranking": {
+    "metric": "zero-rate Sharpe ratio",
+    "historical_start_year": 2021,
+    "completed_seasons": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "required_recent_completed_seasons": 3,
+    "top_n": 3,
+    "highlighted_entry_ids": [
+      "adaptive_momentum--crypto.perpetual.eth-usdt",
+      "adaptive_momentum--crypto.perpetual.xrp-usdt",
+      "buy_hold--crypto.perpetual.sol-usdt"
+    ],
+    "tie_breakers": [
+      "lower maximum drawdown",
+      "stable identifier"
+    ]
+  },
+  "methodology": {
+    "currency": "USDT"
+  },
+  "entries": [
+    {
+      "id": "buy_hold--crypto.perpetual.eth-usdt",
+      "strategy_id": "buy_hold",
+      "strategy_family": "baseline",
+      "canonical_symbol": "ETH/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": -0.355,
+        "annualized_return": -0.136,
+        "annualized_volatility": 0.6485,
+        "sharpe_zero_rate": -0.2097,
+        "max_drawdown": 0.8043,
+        "final_equity": 364257.8836
+      },
+      "highlighted": false
+    },
+    {
+      "id": "buy_hold--crypto.perpetual.sol-usdt",
+      "strategy_id": "buy_hold",
+      "strategy_family": "baseline",
+      "canonical_symbol": "SOL/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": 2.5444,
+        "annualized_return": 0.5246,
+        "annualized_volatility": 0.9375,
+        "sharpe_zero_rate": 0.5596,
+        "max_drawdown": 0.7577,
+        "final_equity": 4608391.2895
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/buy-hold-crypto-perpetual-sol-usdt.svg"
+    },
+    {
+      "id": "buy_hold--crypto.perpetual.bnb-usdt",
+      "strategy_id": "buy_hold",
+      "strategy_family": "baseline",
+      "canonical_symbol": "BNB/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": -0.0973,
+        "annualized_return": -0.0335,
+        "annualized_volatility": 0.5744,
+        "sharpe_zero_rate": -0.0584,
+        "max_drawdown": 0.5634,
+        "final_equity": 888849.243
+      },
+      "highlighted": false
+    },
+    {
+      "id": "buy_hold--crypto.perpetual.xrp-usdt",
+      "strategy_id": "buy_hold",
+      "strategy_family": "baseline",
+      "canonical_symbol": "XRP/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "long",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": 0.4034,
+        "annualized_return": 0.1196,
+        "annualized_volatility": 0.8385,
+        "sharpe_zero_rate": 0.1426,
+        "max_drawdown": 0.7064,
+        "final_equity": 810901.2922
+      },
+      "highlighted": false
+    },
+    {
+      "id": "adaptive_momentum--crypto.perpetual.eth-usdt",
+      "strategy_id": "adaptive_momentum",
+      "strategy_family": "trend",
+      "canonical_symbol": "ETH/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "flat",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": 1.4339,
+        "annualized_return": 0.3451,
+        "annualized_volatility": 0.2624,
+        "sharpe_zero_rate": 1.315,
+        "max_drawdown": 0.2667,
+        "final_equity": 5068840.725
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-eth-usdt.svg"
+    },
+    {
+      "id": "adaptive_momentum--crypto.perpetual.xrp-usdt",
+      "strategy_id": "adaptive_momentum",
+      "strategy_family": "trend",
+      "canonical_symbol": "XRP/USDT-PERP",
+      "timeframe": "4h",
+      "current_signal": "flat",
+      "ranking_seasons": [
+        "2023",
+        "2024",
+        "2025"
+      ],
+      "aggregate": {
+        "available": true,
+        "observation_count": 6576,
+        "return": 1.2815,
+        "annualized_return": 0.3164,
+        "annualized_volatility": 0.331,
+        "sharpe_zero_rate": 0.956,
+        "max_drawdown": 0.2993,
+        "final_equity": 3082187.3256
+      },
+      "highlighted": true,
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-xrp-usdt.svg"
+    }
+  ]
+}

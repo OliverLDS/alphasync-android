@@ -1,0 +1,138 @@
+package com.alphasync.android
+
+import java.io.IOException
+import org.json.JSONException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StrategyLibraryTest {
+    private val snapshot = AssetSource { path ->
+        checkNotNull(javaClass.getResourceAsStream("/snapshot$path")) { "Missing fixture: $path" }
+            .use { it.readBytes() }
+    }
+
+    @Test
+    fun dailySnapshotShowsPublishedRankAndSelectionMetrics() {
+        val repository = fixtureRepository()
+        val library = repository.load(LibraryTab.DAILY)
+        val first = library.entries.first()
+        val metrics = checkNotNull(first.selection)
+
+        assertTrue(library.isSnapshot)
+        assertEquals("2026-12-04", library.dataAsOf)
+        assertEquals("USD", library.currency)
+        assertEquals("GLD", first.instrument)
+        assertEquals(1, first.highlightRank)
+        assertEquals(1.9917, checkNotNull(metrics.sharpe), 0.0)
+        assertEquals(listOf("2023", "2024", "2025"), metrics.seasons)
+        assertTrue(library.entries.any { it.instrument == "Multi-asset portfolio" })
+        assertNull(library.entries.last().chartPath)
+        assertSvgCharts(repository, library)
+    }
+
+    @Test
+    fun fourHourSnapshotUsesAggregateAndDefinitionName() {
+        val repository = fixtureRepository()
+        val library = repository.load(LibraryTab.FOUR_HOUR)
+        val first = library.entries.first()
+        val metrics = checkNotNull(first.selection)
+
+        assertTrue(library.isSnapshot)
+        assertEquals("USDT", library.currency)
+        assertEquals("ETH/USDT-PERP", first.instrument)
+        assertEquals("Adaptive Momentum", first.name)
+        assertEquals(1.315, checkNotNull(metrics.sharpe), 0.0)
+        assertTrue(checkNotNull(metrics.maxDrawdown) > 0)
+        assertEquals(listOf("2023", "2024", "2025"), metrics.seasons)
+        assertSvgCharts(repository, library)
+    }
+
+    @Test
+    fun dailyDiscoversReleaseAndLoadsChartsFromThatRelease() {
+        val calls = mutableListOf<String>()
+        val releasedJson = snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString()
+        val repository = StrategyLibraryRepository(
+            published = AssetSource { path ->
+                calls += path
+                when (path) {
+                    DAILY_POINTER_PATH -> """{"schema_version":1,"daily":"$NEW_DAILY_PATH"}""".encodeToByteArray()
+                    NEW_DAILY_PATH -> releasedJson.replace("/releases/fixture/", "/releases/new-release/")
+                        .encodeToByteArray()
+                    else -> snapshot.read(path.replace("/releases/new-release/", "/releases/fixture/"))
+                }
+            },
+            snapshot = AssetSource { error("Published assets should stay on the published source") },
+        )
+
+        val library = repository.load(LibraryTab.DAILY)
+        val chart = checkNotNull(library.entries.first().chartPath)
+        assertFalse(library.isSnapshot)
+        assertTrue(chart.startsWith(NEW_DAILY_PATH.removeSuffix(".json")))
+        assertTrue(repository.loadChart(chart, library.isSnapshot).decodeToString().contains("<svg"))
+        assertEquals(listOf(DAILY_POINTER_PATH, NEW_DAILY_PATH, chart), calls)
+    }
+
+    @Test
+    fun fourHourLoadsItsStableUrlWithoutDailyDiscovery() {
+        val calls = mutableListOf<String>()
+        val repository = StrategyLibraryRepository(
+            published = AssetSource { path ->
+                calls += path
+                snapshot.read(path)
+            },
+            snapshot = AssetSource { error("4H should load directly") },
+        )
+        assertFalse(repository.load(LibraryTab.FOUR_HOUR).isSnapshot)
+        assertEquals(listOf(FOUR_HOUR_PATH), calls)
+    }
+
+    @Test
+    fun missingDailyPointerFallsBackToBundledJsonAndChart() {
+        val repository = StrategyLibraryRepository(
+            published = AssetSource { path ->
+                assertEquals(DAILY_POINTER_PATH, path)
+                throw IOException("HTTP 404")
+            },
+            snapshot = snapshot,
+        )
+        val library = repository.load(LibraryTab.DAILY)
+        assertTrue(library.isSnapshot)
+        assertSvgCharts(repository, library)
+    }
+
+    @Test
+    fun rejectsAbsoluteReleasePathAndCrossReleaseChart() {
+        assertThrows(JSONException::class.java) {
+            dailyPath("""{"schema_version":1,"daily":"https://example.com/strategy-library.json"}""")
+        }
+        val wrongRelease = snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString()
+            .replace("/releases/fixture/strategy-library/equity-curves/",
+                "/releases/different/strategy-library/equity-curves/")
+        assertThrows(JSONException::class.java) {
+            parseLibrary(wrongRelease, LibraryTab.DAILY, SNAPSHOT_DAILY_PATH, isSnapshot = true)
+        }
+    }
+
+    private fun fixtureRepository() = StrategyLibraryRepository(
+        published = AssetSource { error("Fixture mode should be offline") },
+        snapshot = snapshot,
+        fixtureOnly = true,
+    )
+
+    private fun assertSvgCharts(repository: StrategyLibraryRepository, library: StrategyLibrary) {
+        val charts = library.entries.mapNotNull(StrategyEntry::chartPath)
+        assertEquals(3, charts.size)
+        charts.forEach {
+            assertTrue(repository.loadChart(it, library.isSnapshot).decodeToString().contains("<svg"))
+        }
+    }
+
+    companion object {
+        private const val SNAPSHOT_DAILY_PATH = "/generated/tradesimr/releases/fixture/strategy-library.json"
+        private const val NEW_DAILY_PATH = "/generated/tradesimr/releases/new-release/strategy-library.json"
+    }
+}
