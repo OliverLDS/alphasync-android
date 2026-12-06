@@ -1,8 +1,8 @@
 package com.alphasync.android
 
-import android.util.Base64
-import android.webkit.WebView
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,12 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import com.caverock.androidsvg.SVGParseException
 import java.io.IOException
 import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
@@ -327,17 +328,14 @@ private fun MetricTable(metrics: SelectionMetrics, currency: String?) {
 private fun Chart(path: String, isSnapshot: Boolean, name: String, repository: StrategyLibraryRepository) {
     var attempt by remember(path) { mutableIntStateOf(0) }
     val chartState = key(path, isSnapshot, attempt) {
-        val state by produceState<LoadState<String>>(LoadState.Loading, repository) {
-            value = withContext(Dispatchers.IO) {
-                try {
-                    val bytes = repository.loadChart(path, isSnapshot)
-                    if (!bytes.decodeToString(endIndex = minOf(1024, bytes.size)).contains("<svg")) {
-                        throw IOException("Invalid chart")
-                    }
-                    LoadState.Ready(Base64.encodeToString(bytes, Base64.NO_WRAP))
-                } catch (_: IOException) {
-                    LoadState.Failed
-                }
+        val state by produceState<LoadState<Bitmap>>(LoadState.Loading, repository) {
+            value = try {
+                val bytes = withContext(Dispatchers.IO) { repository.loadChart(path, isSnapshot) }
+                LoadState.Ready(withContext(Dispatchers.Default) { renderEquityChart(bytes) })
+            } catch (_: IOException) {
+                LoadState.Failed
+            } catch (_: SVGParseException) {
+                LoadState.Failed
             }
         }
         state
@@ -345,30 +343,14 @@ private fun Chart(path: String, isSnapshot: Boolean, name: String, repository: S
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
-        is LoadState.Ready -> key(chartState.value) {
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.blockNetworkLoads = true
-                        // Display the original SVG in an image context, with the chart fully visible.
-                        val html = """
-                            <!DOCTYPE html>
-                            <meta name="viewport" content="width=device-width,initial-scale=1">
-                            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-                            <style>html,body{margin:0;width:100%;height:100%;background:white}img{width:100%;height:100%;display:block;object-fit:contain}</style>
-                            <img alt="Equity curve" src="data:image/svg+xml;base64,${chartState.value}">
-                        """.trimIndent()
-                        loadDataWithBaseURL(
-                            "https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().aspectRatio(648f / 378f)
-                    .clip(MaterialTheme.shapes.medium)
-                    .semantics { contentDescription = "$name equity curve" },
-                onRelease = { it.destroy() },
+        is LoadState.Ready -> {
+            val bitmap = chartState.value
+            Image(
+                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+                contentDescription = "$name equity curve",
+                modifier = Modifier.fillMaxWidth()
+                    .aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                    .clip(MaterialTheme.shapes.medium),
             )
         }
     }
