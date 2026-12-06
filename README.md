@@ -5,7 +5,7 @@ A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy L
 ## Build and install on a phone
 
 1. Open the [Android repository's Actions tab](https://github.com/OliverLDS/alphasync-android/actions) and choose **Android debug APK → Run workflow**. Check **Use bundled snapshots for both libraries** for a deterministic offline test. Leave it unchecked to try the published sources with a bundled fallback. The Ubuntu runner installs the SDK packages, runs the JVM tests, and builds the APK.
-2. Open the successful run and download **alphasync-debug** under **Artifacts**. Unzip it and open `app-debug.apk` on a phone running Android 8.0 or newer. If Android prompts you, allow app installs for the file manager or browser you used to open the APK.
+2. Open the successful run and download **AlphaSync-debug.apk** under **Artifacts**. Open the downloaded APK on a phone running Android 8.0 or newer. If Android prompts you, allow app installs for the file manager or browser you used to open the APK. Debug builds from different runners may have different signing keys. If an update is rejected, uninstall the previous debug build and install the downloaded APK.
 3. Launch **AlphaSync**, choose **Daily**, and open **Buy-and-Hold · GLD** in the fixture. Check the equity curve, the completed seasons, and the selection metrics. Go back, switch to **4H**, and open **Adaptive Momentum · ETH/USDT-PERP**. Try searching for an instrument and returning from detail with Android's Back gesture. In an offline fixture build, both tabs should show **Bundled snapshot** even in airplane mode.
 
 For an existing Linux build environment with JDK 17, Android SDK 35, Build Tools 35.0.0, and Gradle 8.11.1, the equivalent command is:
