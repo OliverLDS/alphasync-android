@@ -162,7 +162,8 @@
         "final_equity": 5068840.725
       },
       "highlighted": true,
-      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-eth-usdt.svg"
+      "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-eth-usdt.svg",
+      "equity_curve_points": "/generated/strategy-library/crypto-perpetual-4h/curve-points/v1/adaptive-momentum-crypto-perpetual-eth-usdt-f9a2d466edd050b8dce2.json"
     },
     {
       "id": "adaptive_momentum--crypto.perpetual.xrp-usdt",
@@ -189,5 +190,6 @@
       "highlighted": true,
       "equity_curve": "/generated/strategy-library/crypto-perpetual-4h/equity-curves/adaptive-momentum-crypto-perpetual-xrp-usdt.svg"
     }
-  ]
+  ],
+  "curve_points_schema_version": "1.0"
 }

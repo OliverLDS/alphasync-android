@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import java.util.zip.GZIPInputStream
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,7 +19,13 @@ class MainActivity : ComponentActivity() {
         val repository = StrategyLibraryRepository(
             published = AssetSource(::readPublishedAsset),
             snapshot = AssetSource { path ->
-                assets.open("snapshot$path").use { it.readBytes() }
+                if ("/curve-points/" in path) {
+                    assets.open("snapshot$path.gz").use { asset ->
+                        GZIPInputStream(asset).use { it.readBytes() }
+                    }
+                } else {
+                    assets.open("snapshot$path").use { it.readBytes() }
+                }
             },
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
         )

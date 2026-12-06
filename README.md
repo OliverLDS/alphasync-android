@@ -1,6 +1,6 @@
 # AlphaSync Android
 
-A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy Libraries. Search by strategy or instrument, open a highlighted entry, and view the published equity SVG and selection metrics. The order of the highlighted entries comes from the published ranking. Percentages and other numbers are formatted for display using the phone's locale.
+A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy Libraries. Search by strategy or instrument, open a highlighted entry, and view the published equity curve and selection metrics. When point data is available, tap **Expand chart** for pinch-to-zoom and pan. The order of the highlighted entries comes from the published ranking. Percentages and other numbers are formatted for display using the phone's locale.
 
 ## Build and install on a phone
 
@@ -18,7 +18,7 @@ gradle --no-daemon -PfixtureOnly=true :app:testDebugUnitTest :app:assembleDebug
 
 The 4H tab fetches [the stable 4H library JSON](https://alphasync.pages.dev/generated/strategy-library/crypto-perpetual-4h/strategy-library-4h.json) directly. It uses `entries[].aggregate`. The Daily tab uses `entries[].selection` from the release-specific library JSON. Both use the corresponding `equity_curve` reference and `ranking.highlighted_entry_ids`.
 
-The web publisher currently supplies the Daily path through the Hugo data registry used by the Strategy Library template. The Android client needs the web repo to also publish a stable, public HTTPS JSON document at `/api/strategy-library/latest.json` on `alphasync.pages.dev`. The v1 contract is:
+The Daily tab discovers the active release through the stable `/api/strategy-library/latest.json` endpoint on `alphasync.pages.dev`. The v1 response shape is:
 
 ```json
 {
@@ -27,6 +27,8 @@ The web publisher currently supplies the Daily path through the Hugo data regist
 }
 ```
 
-Publish it with HTTP 200 and `Content-Type: application/json` at the same deployment that exposes the selected Daily JSON and its SVGs. Generate the value from the active Arena registry's `release_assets.strategy_library`. Set the pointer to revalidate or use a short cache lifetime, and keep its target assets reachable for the lifetime of cached pointers. Serve the referenced library as `application/json` and charts as `image/svg+xml`. The release path can change on each publish. The prototype accepts the current Daily JSON schema versions 1.0–1.2 and 4H versions 1.0–1.1.
+The publisher serves it with HTTP 200 and `Content-Type: application/json` at the same deployment that exposes the selected Daily JSON and its SVGs. The value comes from the active Arena registry’s `release_assets.strategy_library`. Referenced libraries and point assets use `application/json`, and SVG charts use `image/svg+xml`. The release path can change on each publish. The prototype accepts the current Daily JSON schema versions 1.0–1.2 and 4H versions 1.0–1.1.
 
 The bundled fixture contains a six-entry subset of each AlphaSync publishing snapshot, including three highlighted entries per tab and their original SVGs. The Daily and 4H data are through 2026-12-04 and 2026-12-05 respectively. The fixture prunes unused fields and rewrites Daily chart paths for offline lookup. It preserves published metric values and highlight ordering. The app labels the snapshot and keeps each library's JSON and charts on the same source.
+
+The app loads `equity_curve_points` schema 1.0 on demand for highlighted entries. Each series keeps its own UTC timestamps and gaps. The chart labels the published values as equity multiples and the selection table continues to use the library metrics. Missing or invalid point assets use the matching published SVG. The bundled snapshot includes full point files for Daily GLD and 4H Adaptive Momentum ETH/USDT-PERP.

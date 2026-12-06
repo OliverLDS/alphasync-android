@@ -29,6 +29,7 @@ data class StrategyEntry(
     val highlightRank: Int?,
     val chartPath: String?,
     val selection: SelectionMetrics?,
+    val pointsPath: String? = null,
 )
 
 data class SelectionMetrics(
@@ -141,6 +142,14 @@ internal fun parseLibrary(
             signal = row.stringOrNull("current_signal"),
             highlightRank = rank,
             chartPath = curve,
+            pointsPath = curve?.takeIf { root.optString("curve_points_schema_version") == "1.0" }?.let {
+                val stem = it.substringBeforeLast("/equity-curves/") +
+                    "/curve-points/v1/" + it.substringAfterLast('/').removeSuffix(".svg")
+                val ending = if (tab == LibraryTab.DAILY) "\\.json" else "-[a-f0-9]{20}\\.json"
+                row.stringOrNull("equity_curve_points")?.takeIf { path ->
+                    Regex(Regex.escape(stem) + ending).matches(path)
+                }
+            },
             selection = metrics?.takeIf { it.optBoolean("available") }?.let {
                 val seasons = it.optJSONArray("completed_season_ids") ?: row.optJSONArray("ranking_seasons")
                 SelectionMetrics(

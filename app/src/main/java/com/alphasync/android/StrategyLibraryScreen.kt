@@ -60,6 +60,11 @@ private sealed interface LoadState<out T> {
     data class Ready<T>(val value: T) : LoadState<T>
 }
 
+private sealed interface ChartContent {
+    data class Points(val series: EquitySeries) : ChartContent
+    data class Svg(val bitmap: Bitmap) : ChartContent
+}
+
 @Composable
 fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
     var tabName by rememberSaveable { mutableStateOf(LibraryTab.DAILY.name) }
@@ -270,7 +275,7 @@ private fun StrategyDetail(
                 Modifier.padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
             )
-            entry.chartPath?.let { Chart(it, library.isSnapshot, entry.name, repository) }
+            entry.chartPath?.let { Chart(it, entry, tab, library.isSnapshot, repository) }
         }
         item {
             SectionTitle("Selection metrics")
@@ -325,13 +330,32 @@ private fun MetricTable(metrics: SelectionMetrics, currency: String?) {
 }
 
 @Composable
-private fun Chart(path: String, isSnapshot: Boolean, name: String, repository: StrategyLibraryRepository) {
+private fun Chart(
+    path: String,
+    entry: StrategyEntry,
+    tab: LibraryTab,
+    isSnapshot: Boolean,
+    repository: StrategyLibraryRepository,
+) {
     var attempt by remember(path) { mutableIntStateOf(0) }
-    val chartState = key(path, isSnapshot, attempt) {
-        val state by produceState<LoadState<Bitmap>>(LoadState.Loading, repository) {
-            value = try {
+    val chartState = key(path, entry.pointsPath, isSnapshot, attempt) {
+        val state by produceState<LoadState<ChartContent>>(LoadState.Loading, repository) {
+            val series = entry.pointsPath?.let { pointsPath ->
+                try {
+                    val bytes = withContext(Dispatchers.IO) { repository.loadChart(pointsPath, isSnapshot) }
+                    withContext(Dispatchers.Default) { parseEquitySeries(bytes, entry.id, tab) }
+                } catch (_: IOException) {
+                    null
+                } catch (_: JSONException) {
+                    null
+                }
+            }
+            value = if (series != null) {
+                LoadState.Ready(ChartContent.Points(series))
+            } else try {
                 val bytes = withContext(Dispatchers.IO) { repository.loadChart(path, isSnapshot) }
-                LoadState.Ready(withContext(Dispatchers.Default) { renderEquityChart(bytes) })
+                val bitmap = withContext(Dispatchers.Default) { renderEquityChart(bytes) }
+                LoadState.Ready(ChartContent.Svg(bitmap))
             } catch (_: IOException) {
                 LoadState.Failed
             } catch (_: SVGParseException) {
@@ -343,15 +367,18 @@ private fun Chart(path: String, isSnapshot: Boolean, name: String, repository: S
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
-        is LoadState.Ready -> {
-            val bitmap = chartState.value
-            Image(
-                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                contentDescription = "$name equity curve",
-                modifier = Modifier.fillMaxWidth()
-                    .aspectRatio(bitmap.width.toFloat() / bitmap.height)
-                    .clip(MaterialTheme.shapes.medium),
-            )
+        is LoadState.Ready -> when (val content = chartState.value) {
+            is ChartContent.Points -> EquityPlot(content.series, entry.name)
+            is ChartContent.Svg -> {
+                val bitmap = content.bitmap
+                Image(
+                    bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+                    contentDescription = "${entry.name} equity curve",
+                    modifier = Modifier.fillMaxWidth()
+                        .aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                        .clip(MaterialTheme.shapes.medium),
+                )
+            }
         }
     }
 }

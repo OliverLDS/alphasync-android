@@ -1,0 +1,224 @@
+package com.alphasync.android
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@Composable
+internal fun EquityPlot(series: EquitySeries, title: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column {
+        PlotLegend(series)
+        PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp))
+        TextButton(onClick = { expanded = true }) { Text("Expand chart") }
+    }
+    if (expanded) {
+        Dialog(
+            onDismissRequest = { expanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                var window by remember(series) { mutableStateOf(ChartWindow()) }
+                Column(
+                    Modifier.safeDrawingPadding().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { expanded = false }) { Text("Close") }
+                    }
+                    PlotLegend(series)
+                    PlotWithAxes(
+                        series,
+                        window,
+                        Modifier.fillMaxWidth().weight(1f),
+                        plotGesture = Modifier.pointerInput(series) {
+                            detectTransformGestures { centroid, pan, zoom, _ ->
+                                if (size.width > 0) {
+                                    window = window.transform(zoom, centroid.x / size.width, pan.x / size.width)
+                                }
+                            }
+                        },
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            onClick = { window = window.transform(1.6f) },
+                            enabled = window.length > ChartWindow.MIN_LENGTH,
+                        ) { Text("Zoom in") }
+                        TextButton(
+                            onClick = { window = window.transform(1f / 1.6f) },
+                            enabled = window.length < 1f,
+                        ) { Text("Zoom out") }
+                        TextButton(onClick = { window = ChartWindow() }, enabled = window.length < 1f) {
+                            Text("Reset")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal data class ChartWindow(val start: Float = 0f, val length: Float = 1f) {
+    fun transform(zoom: Float, focus: Float = 0.5f, pan: Float = 0f): ChartWindow {
+        val newLength = (length / zoom).coerceIn(MIN_LENGTH, 1f)
+        val anchor = focus.coerceIn(0f, 1f)
+        val newStart = (start + (length - newLength) * anchor - pan * newLength)
+            .coerceIn(0f, 1f - newLength)
+        return ChartWindow(newStart, newLength)
+    }
+
+    companion object {
+        const val MIN_LENGTH = 0.05f
+    }
+}
+
+@Composable
+private fun PlotLegend(series: EquitySeries) {
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (line in series.lines) {
+            val strategy = line.role == "evaluated_1"
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.width(18.dp).height(3.dp).background(lineColor(strategy)))
+                Text(
+                    if (strategy) "Strategy" else line.label.substringAfterLast(" | "),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun lineColor(strategy: Boolean) = if (strategy) MaterialTheme.colorScheme.primary
+else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+
+@Composable
+private fun PlotWithAxes(
+    series: EquitySeries,
+    window: ChartWindow,
+    modifier: Modifier,
+    plotGesture: Modifier = Modifier,
+) {
+    val low = if (series.low == series.high) series.low * 0.95 else series.low
+    val high = if (series.low == series.high) series.high * 1.05 else series.high
+    val span = series.end - series.start
+    val start = series.start + (span * window.start.toDouble()).toLong()
+    val visibleSpan = span * window.length.toDouble()
+    val end = start + visibleSpan.toLong()
+    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneOffset.UTC) }
+    val startLabel = dateFormat.format(Instant.ofEpochSecond(start))
+    val endLabel = dateFormat.format(Instant.ofEpochSecond(end))
+    val labels = remember(low, high) {
+        val format = NumberFormat.getNumberInstance().apply {
+            maximumFractionDigits = if (high - low < 0.1) 4 else 2
+        }
+        List(4) { index -> format.format(high - index * (high - low) / 3) }
+    }
+    val strategyColor = lineColor(true)
+    val benchmarkColor = lineColor(false)
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val shape = MaterialTheme.shapes.medium
+
+    Column(modifier) {
+        Text("Equity multiple", style = MaterialTheme.typography.labelMedium)
+        Row(
+            Modifier.fillMaxWidth().weight(1f).padding(vertical = 6.dp)
+                .semantics { contentDescription = "Equity curve from $startLabel to $endLabel" },
+        ) {
+            Column(
+                Modifier.fillMaxHeight().padding(end = 8.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                labels.forEach { label ->
+                    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
+                }
+            }
+            Spacer(
+                Modifier.weight(1f).fillMaxHeight().clip(shape)
+                    .then(plotGesture)
+                    .drawWithCache {
+                        val paths = series.lines.map { line ->
+                            Path().apply {
+                                val left = line.points.binarySearchBy(start) { it.time }
+                                val first = (if (left < 0) -left - 2 else left - 1).coerceAtLeast(0)
+                                var connected = false
+                                for (index in first until line.points.size) {
+                                    val point = line.points[index]
+                                    val value = point.value
+                                    if (value == null) {
+                                        connected = false
+                                    } else {
+                                        val x = ((point.time - start) / visibleSpan * size.width).toFloat()
+                                        val y = ((high - value) / (high - low) * size.height).toFloat()
+                                        if (connected) lineTo(x, y) else moveTo(x, y)
+                                        connected = true
+                                    }
+                                    if (point.time > end) break
+                                }
+                            }
+                        }
+                        val curveStroke = Stroke(2.dp.toPx())
+                        onDrawBehind {
+                            repeat(4) { index ->
+                                val y = index * size.height / 3
+                                drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                            }
+                            clipRect {
+                                paths.asReversed().forEachIndexed { index, path ->
+                                    val color = if (index == paths.lastIndex) strategyColor else benchmarkColor
+                                    drawPath(path, color, style = curveStroke)
+                                }
+                            }
+                        }
+                    },
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(startLabel, style = MaterialTheme.typography.labelSmall)
+            Text(endLabel, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
+        }
+    }
+}

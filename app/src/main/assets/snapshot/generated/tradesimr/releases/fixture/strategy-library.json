@@ -136,7 +136,8 @@
         "maximum_drawdown": 0.1135
       },
       "highlighted": true,
-      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/buy-hold-gld.svg"
+      "equity_curve": "/generated/tradesimr/releases/fixture/strategy-library/equity-curves/buy-hold-gld.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/fixture/strategy-library/curve-points/v1/buy-hold-gld.json"
     },
     {
       "id": "buy_hold--eurusd-x",
@@ -329,5 +330,6 @@
   ],
   "availability": {
     "historical_evidence": "Completed seasons only; variable historical universes return explicit unavailable records."
-  }
+  },
+  "curve_points_schema_version": "1.0"
 }
