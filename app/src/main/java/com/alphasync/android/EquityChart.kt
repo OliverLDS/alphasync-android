@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 internal fun renderEquityChart(bytes: ByteArray): Bitmap {
+    SVG.setInternalEntitiesEnabled(false)
     val svg = bytes.inputStream().use { SVG.getFromInputStream(it) }
     val aspectRatio = svg.documentAspectRatio
     if (!aspectRatio.isFinite() || aspectRatio <= 0f) {
