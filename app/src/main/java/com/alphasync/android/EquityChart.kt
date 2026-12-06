@@ -13,6 +13,12 @@ internal fun renderEquityChart(bytes: ByteArray): Bitmap {
     if (!aspectRatio.isFinite() || aspectRatio <= 0f) {
         throw IOException("Invalid equity chart dimensions")
     }
+    if (svg.documentViewBox == null) {
+        svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
+    }
+    // The published SVG uses point dimensions. Use the bitmap viewport for the outer size.
+    svg.setDocumentWidth("100%")
+    svg.setDocumentHeight("100%")
 
     val maxEdge = 1296
     val width = (maxEdge * aspectRatio.coerceAtMost(1f)).roundToInt().coerceAtLeast(1)
