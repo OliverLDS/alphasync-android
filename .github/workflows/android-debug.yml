@@ -1,51 +1,51 @@
 name: Android debug APK
+
 'on':
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/android-debug.yml']
+    inputs:
+      fixture_only:
+        description: Use bundled snapshots for both libraries
+        type: boolean
+        default: false
+
 permissions:
   contents: read
-  actions: read
+
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          packages: 'build-tools;35.0.0'
+          gradle-version: '8.11.1'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: alphasync-debug
-          github-token: ${{ github.token }}
-          run-id: '47626874010'
-          path: previous
-      - uses: actions/download-artifact@v4
-        with:
-          name: alphasync-debug
-          github-token: ${{ github.token }}
-          run-id: '47629013010'
-          path: replacement
-      - name: Check package format, compatibility and signing
-        shell: bash
+      - name: Test and build
+        env:
+          FIXTURE_ONLY: ${{ inputs.fixture_only && 'true' || 'false' }}
+        run: gradle --no-daemon -PfixtureOnly="$FIXTURE_ONLY" :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify the APK
         run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
           build_tools="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?}}/build-tools/35.0.0"
-          for apk in previous/app-debug.apk replacement/app-debug.apk; do
-            unzip -tq "$apk"
-            "$build_tools/aapt" dump badging "$apk"
-            "$build_tools/apksigner" verify --print-certs "$apk"
-            wc -c "$apk"
-            sha256sum "$apk"
-          done
-          cp replacement/app-debug.apk AlphaSync-0.1.1-debug.apk
+          unzip -tq "$apk"
+          "$build_tools/apksigner" verify "$apk"
+          "$build_tools/aapt" dump badging "$apk"
+          cp "$apk" AlphaSync-debug.apk
+          sha256sum AlphaSync-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: AlphaSync-0.1.1-debug.apk
+          path: AlphaSync-debug.apk
           archive: false
           if-no-files-found: error
