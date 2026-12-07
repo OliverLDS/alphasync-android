@@ -21,8 +21,8 @@ android {
         applicationId = "com.alphasync.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.2.3"
+        versionCode = 8
+        versionName = "0.3.0"
         buildConfigField("boolean", "FIXTURE_ONLY", fixtureOnly.get().toString())
     }
 
@@ -37,6 +37,7 @@ android {
     }
 
     sourceSets.getByName("test").resources.srcDir("src/main/assets")
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 kotlin {
@@ -60,7 +61,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("com.caverock:androidsvg-aar:1.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")

@@ -1,6 +1,6 @@
 # AlphaSync Android
 
-A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy Libraries. Search by strategy or instrument, open a highlighted entry, and view the published equity curve and selection metrics. When point data is available, tap **Expand chart** for pinch-to-zoom and pan. The order of the highlighted entries comes from the published ranking. Percentages and other numbers are formatted for display using the phone's locale.
+A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy Libraries and Strategy Monitor. Search by strategy or instrument, open a highlighted entry, and view the published equity curve and selection metrics. When point data is available, tap **Expand chart** for pinch-to-zoom and pan. The order of the highlighted entries comes from the published ranking. Percentages and other numbers are formatted for display using the phone's locale.
 
 ## Build and install on a phone
 
@@ -13,6 +13,8 @@ For an existing Linux build environment with JDK 17, Android SDK 35, Build Tools
 ```sh
 gradle --no-daemon -PfixtureOnly=true :app:testDebugUnitTest :app:assembleDebug
 ```
+
+Tap **Monitor** to see the published signal and source date for each Daily or 4H entry. Every row opens the same detail screen used by the library. Highlighted entries display their published equity curves.
 
 ## Published data and Daily discovery
 

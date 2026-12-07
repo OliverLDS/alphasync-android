@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +27,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,36 +68,21 @@ private sealed interface ChartContent {
     data class Svg(val bitmap: Bitmap) : ChartContent
 }
 
+private enum class StrategySection(val label: String, val title: String) {
+    LIBRARY("Library", "Strategy Library"),
+    MONITOR("Monitor", "Strategy Monitor"),
+}
+
 @Composable
 fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
     var tabName by rememberSaveable { mutableStateOf(LibraryTab.DAILY.name) }
     val tab = LibraryTab.valueOf(tabName)
-    val savedTabs = rememberSaveableStateHolder()
-
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
-        savedTabs.SaveableStateProvider(tabName) {
-            LibraryTabScreen(
-                modifier = Modifier.padding(insets),
-                tab = tab,
-                repository = repository,
-                changeTab = { tabName = it.name },
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryTabScreen(
-    modifier: Modifier,
-    tab: LibraryTab,
-    repository: StrategyLibraryRepository,
-    changeTab: (LibraryTab) -> Unit,
-) {
+    var sectionName by rememberSaveable { mutableStateOf(StrategySection.LIBRARY.name) }
+    val section = StrategySection.valueOf(sectionName)
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val savedLists = rememberSaveableStateHolder()
     var attempt by remember { mutableIntStateOf(0) }
-    val listState = rememberLazyListState()
-    val libraryState = key(attempt) {
+    val libraryState = key(tab, attempt) {
         val state by produceState<LoadState<StrategyLibrary>>(LoadState.Loading, repository, tab) {
             value = withContext(Dispatchers.IO) {
                 try {
@@ -109,90 +97,174 @@ private fun LibraryTabScreen(
         state
     }
 
+    val library = (libraryState as? LoadState.Ready)?.value
+    val entry = library?.entries?.find { it.id == selectedId }
     BackHandler(enabled = selectedId != null) { selectedId = null }
-    Column(modifier.fillMaxSize()) {
-        val library = (libraryState as? LoadState.Ready)?.value
-        val entry = library?.entries?.find { it.id == selectedId && it.chartPath != null }
-        if (library != null && entry != null) {
-            StrategyDetail(tab, library, entry, repository, onBack = { selectedId = null })
-        } else {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text(
-                    "AlphaSync",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    "Strategy Library",
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    LibraryTab.entries.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = tab == option,
-                            onClick = { changeTab(option) },
-                            shape = SegmentedButtonDefaults.itemShape(index, LibraryTab.entries.size),
-                            label = { Text(option.label) },
-                        )
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (entry == null) {
+                Surface {
+                    TabRow(selectedTabIndex = section.ordinal, modifier = Modifier.navigationBarsPadding()) {
+                        for (destination in StrategySection.entries) {
+                            Tab(
+                                selected = destination == section,
+                                onClick = {
+                                    selectedId = null
+                                    sectionName = destination.name
+                                },
+                                text = { Text(destination.label) },
+                            )
+                        }
                     }
                 }
             }
-            when (libraryState) {
-                LoadState.Loading -> LoadingIndicator("Loading ${tab.label} library")
-                LoadState.Failed -> RetryMessage("Strategy library could not be loaded") { attempt++ }
-                is LoadState.Ready -> {
-                    val data = libraryState.value
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        label = { Text("Search strategies or instruments") },
-                        singleLine = true,
+        },
+    ) { insets ->
+        val modifier = Modifier.padding(insets)
+        if (library != null && entry != null) {
+            Column(modifier.fillMaxSize()) {
+                StrategyDetail(tab, library, entry, repository, section.title, onBack = { selectedId = null })
+            }
+        } else {
+            savedLists.SaveableStateProvider("${section.name}:$tabName") {
+                StrategyList(
+                    modifier,
+                    section,
+                    tab,
+                    libraryState,
+                    changeTab = {
+                        selectedId = null
+                        tabName = it.name
+                    },
+                    refresh = { attempt++ },
+                    openEntry = { selectedId = it.id },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyList(
+    modifier: Modifier,
+    section: StrategySection,
+    tab: LibraryTab,
+    libraryState: LoadState<StrategyLibrary>,
+    changeTab: (LibraryTab) -> Unit,
+    refresh: () -> Unit,
+    openEntry: (StrategyEntry) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(
+                "AlphaSync",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                section.title,
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                LibraryTab.entries.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = tab == option,
+                        onClick = { changeTab(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index, LibraryTab.entries.size),
+                        label = { Text(option.label) },
                     )
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            sourceLabel(data),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (data.isSnapshot && !BuildConfig.FIXTURE_ONLY) {
-                            TextButton(onClick = { attempt++ }) { Text("Check for updates") }
+                }
+            }
+        }
+        when (libraryState) {
+            LoadState.Loading -> LoadingIndicator("Loading ${tab.label} library")
+            LoadState.Failed -> RetryMessage("${section.title} could not be loaded", refresh)
+            is LoadState.Ready -> {
+                val data = libraryState.value
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    label = { Text("Search strategies or instruments") },
+                    singleLine = true,
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        sourceLabel(data),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!BuildConfig.FIXTURE_ONLY && (data.isSnapshot || section == StrategySection.MONITOR)) {
+                        TextButton(onClick = refresh) {
+                            Text(if (data.isSnapshot) "Check for updates" else "Refresh")
                         }
                     }
-                    val search = query.trim()
-                    val shown = remember(data, search) {
-                        data.entries.filter { row ->
-                            row.name.contains(search, ignoreCase = true) ||
-                                row.instrument.contains(search, ignoreCase = true)
+                }
+                val search = query.trim()
+                val shown = remember(data, search) {
+                    data.entries.filter { row ->
+                        row.name.contains(search, ignoreCase = true) ||
+                            row.instrument.contains(search, ignoreCase = true)
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    state = listState,
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (shown.isEmpty()) {
+                        item {
+                            val message = if (data.entries.isEmpty()) "This library has no entries"
+                                else "No strategies match your search"
+                            Text(message, Modifier.padding(vertical = 16.dp))
                         }
                     }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        state = listState,
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (shown.isEmpty()) {
-                            item {
-                                val message = if (data.entries.isEmpty()) "This library has no entries"
-                                    else "No strategies match your search"
-                                Text(message, Modifier.padding(vertical = 16.dp))
-                            }
-                        }
-                        items(shown, key = { it.id }) { row ->
-                            StrategyCard(row, onOpen = { selectedId = row.id })
+                    items(shown, key = { it.id }) { row ->
+                        if (section == StrategySection.MONITOR) {
+                            SignalCard(row, onOpen = { openEntry(row) })
+                        } else {
+                            StrategyCard(row, onOpen = { openEntry(row) })
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SignalCard(entry: StrategyEntry, onOpen: () -> Unit) {
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
+            Text(entry.name, style = MaterialTheme.typography.bodyMedium)
+            PublishedSignal(entry)
+        }
+    }
+}
+
+@Composable
+private fun PublishedSignal(entry: StrategyEntry) {
+    val signal = entry.signalLabel
+    Text(
+        signal?.let { "Current signal · $it" } ?: "Current signal unavailable",
+        color = if (signal == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 @Composable
@@ -224,8 +296,7 @@ private fun StrategyCardContent(entry: StrategyEntry) {
             style = MaterialTheme.typography.bodySmall,
         )
         val status = listOfNotNull(
-            entry.signal?.takeUnless { it.equals("na", ignoreCase = true) }
-                ?.replaceFirstChar { it.titlecase() },
+            entry.signalLabel,
             entry.selection?.sharpe?.let { "Sharpe ${number(it)}" },
             if (entry.chartPath == null) null else "View evidence →",
         )
@@ -241,10 +312,11 @@ private fun StrategyDetail(
     library: StrategyLibrary,
     entry: StrategyEntry,
     repository: StrategyLibraryRepository,
+    returnTitle: String,
     onBack: () -> Unit,
 ) {
     TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp)) {
-        Text("‹  Strategy Library")
+        Text("‹  $returnTitle")
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -254,7 +326,7 @@ private fun StrategyDetail(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "${tab.label} · Highlighted #${entry.highlightRank}",
+                    entry.highlightRank?.let { "${tab.label} · Highlighted #$it" } ?: tab.label,
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -265,17 +337,23 @@ private fun StrategyDetail(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
+                PublishedSignal(entry)
                 Text(sourceLabel(library), style = MaterialTheme.typography.bodySmall)
             }
         }
-        item {
-            SectionTitle("Equity curve")
-            Text(
-                "Historical simulation",
-                Modifier.padding(bottom = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            entry.chartPath?.let { Chart(it, entry, tab, library.isSnapshot, repository) }
+        val chartPath = entry.chartPath
+        if (chartPath != null) {
+            item {
+                SectionTitle("Equity curve")
+                Text(
+                    "Historical simulation",
+                    Modifier.padding(bottom = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Chart(chartPath, entry, tab, library.isSnapshot, repository)
+            }
+        } else {
+            item { Text("No equity curve is published for this entry", style = MaterialTheme.typography.bodyMedium) }
         }
         item {
             SectionTitle("Selection metrics")

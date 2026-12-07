@@ -34,7 +34,11 @@ data class StrategyEntry(
     val selection: SelectionMetrics?,
     val pointsPath: String? = null,
     val overviewPath: String? = null,
-)
+) {
+    internal val signalLabel: String?
+        get() = signal?.trim()?.takeUnless { it.isBlank() || it.equals("na", ignoreCase = true) }
+            ?.replaceFirstChar { it.titlecase() }
+}
 
 data class SelectionMetrics(
     val seasons: List<String>,
