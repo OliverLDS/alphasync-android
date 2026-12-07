@@ -1,9 +1,6 @@
 name: Android debug APK
 
 'on':
-  push:
-    branches: [android-4h-overview]
-    paths: ['app/**']
   workflow_dispatch:
     inputs:
       fixture_only:
@@ -13,7 +10,6 @@ name: Android debug APK
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
@@ -23,28 +19,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
-        if: github.event_name == 'push'
-        continue-on-error: true
-        with:
-          name: AlphaSync-debug.apk
-          github-token: ${{ github.token }}
-          run-id: '47676409130'
-          path: ${{ runner.temp }}/prior-apk
-      - name: Inspect the previous APK
-        if: github.event_name == 'push'
-        run: |
-          python3 - "${RUNNER_TEMP}/prior-apk/AlphaSync-debug.apk" <<'PY'
-          from pathlib import Path
-          import sys
-          from zipfile import ZipFile
-
-          path = Path(sys.argv[1])
-          if path.is_file():
-              with ZipFile(path) as apk:
-                  files = [name for name in apk.namelist() if "/curve-points/" in name or "/curve-overviews/" in name]
-                  print("Prior APK chart files:", [(name.rsplit("/", 1)[-1], apk.read(name)[:2].hex()) for name in files])
-          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -59,7 +33,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Test and build
         env:
-          FIXTURE_ONLY: ${{ (github.event_name == 'push' || inputs.fixture_only) && 'true' || 'false' }}
+          FIXTURE_ONLY: ${{ inputs.fixture_only && 'true' || 'false' }}
         run: gradle --no-daemon -PfixtureOnly="$FIXTURE_ONLY" :app:testDebugUnitTest :app:assembleDebug
       - name: Verify the APK
         run: |
