@@ -1,7 +1,6 @@
 package com.alphasync.android
 
 import java.io.IOException
-import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.runBlocking
 import org.json.JSONException
 import org.junit.Assert.assertEquals
@@ -118,12 +117,7 @@ class EquitySeriesTest {
         assertNull(drawn[4].value)
     }
 
-    private fun readFixture(path: String): ByteArray {
-        val compressed = "/curve-points/" in path || "/curve-overviews/" in path
-        val asset = "/snapshot$path" + if (compressed) ".gz" else ""
-        val stream = javaClass.getResourceAsStream(asset) ?: throw IOException("Missing fixture $path")
-        return stream.use {
-            if (compressed) GZIPInputStream(it).use { gzip -> gzip.readBytes() } else it.readBytes()
-        }
+    private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
+        javaClass.getResourceAsStream("/$name") ?: throw IOException("Missing fixture $name")
     }
 }

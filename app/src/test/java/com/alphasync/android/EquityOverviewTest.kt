@@ -1,7 +1,6 @@
 package com.alphasync.android
 
 import java.io.IOException
-import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -97,14 +96,8 @@ class EquityOverviewTest {
 
         fun entry(): StrategyEntry = repository.load(LibraryTab.FOUR_HOUR).entries.single { it.id == row.getString("id") }
 
-        private fun readAsset(path: String): ByteArray {
-            val gzip = "/curve-points/" in path || "/curve-overviews/" in path
-            val fileName = "/snapshot$path" + if (gzip) ".gz" else ""
-            return checkNotNull(javaClass.getResourceAsStream(fileName)).use { stream ->
-                if (gzip) GZIPInputStream(stream).use { it.readBytes() } else stream.readBytes()
-            }
+        private fun readAsset(path: String): ByteArray = readBundledAsset(path) { name ->
+            checkNotNull(javaClass.getResourceAsStream("/$name"))
         }
-
     }
-
 }
