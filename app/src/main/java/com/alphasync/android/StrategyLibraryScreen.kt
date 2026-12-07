@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,8 +26,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.io.IOException
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -68,17 +67,10 @@ private sealed interface ChartContent {
     data class Svg(val bitmap: Bitmap) : ChartContent
 }
 
-private enum class StrategySection(val label: String, val title: String) {
-    LIBRARY("Library", "Strategy Library"),
-    MONITOR("Monitor", "Strategy Monitor"),
-}
-
 @Composable
 fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
     var tabName by rememberSaveable { mutableStateOf(LibraryTab.DAILY.name) }
     val tab = LibraryTab.valueOf(tabName)
-    var sectionName by rememberSaveable { mutableStateOf(StrategySection.LIBRARY.name) }
-    val section = StrategySection.valueOf(sectionName)
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val savedLists = rememberSaveableStateHolder()
     var attempt by remember { mutableIntStateOf(0) }
@@ -100,37 +92,16 @@ fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
     val library = (libraryState as? LoadState.Ready)?.value
     val entry = library?.entries?.find { it.id == selectedId }
     BackHandler(enabled = selectedId != null) { selectedId = null }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (entry == null) {
-                Surface {
-                    TabRow(selectedTabIndex = section.ordinal, modifier = Modifier.navigationBarsPadding()) {
-                        for (destination in StrategySection.entries) {
-                            Tab(
-                                selected = destination == section,
-                                onClick = {
-                                    selectedId = null
-                                    sectionName = destination.name
-                                },
-                                text = { Text(destination.label) },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    ) { insets ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         val modifier = Modifier.padding(insets)
         if (library != null && entry != null) {
             Column(modifier.fillMaxSize()) {
-                StrategyDetail(tab, library, entry, repository, section.title, onBack = { selectedId = null })
+                StrategyDetail(tab, library, entry, repository, onBack = { selectedId = null })
             }
         } else {
-            savedLists.SaveableStateProvider("${section.name}:$tabName") {
+            savedLists.SaveableStateProvider("LIBRARY:$tabName") {
                 StrategyList(
                     modifier,
-                    section,
                     tab,
                     libraryState,
                     changeTab = {
@@ -148,7 +119,6 @@ fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
 @Composable
 private fun StrategyList(
     modifier: Modifier,
-    section: StrategySection,
     tab: LibraryTab,
     libraryState: LoadState<StrategyLibrary>,
     changeTab: (LibraryTab) -> Unit,
@@ -165,7 +135,7 @@ private fun StrategyList(
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                section.title,
+                "Strategy Library",
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -183,7 +153,7 @@ private fun StrategyList(
         }
         when (libraryState) {
             LoadState.Loading -> LoadingIndicator("Loading ${tab.label} library")
-            LoadState.Failed -> RetryMessage("${section.title} could not be loaded", refresh)
+            LoadState.Failed -> RetryMessage("Strategy Library could not be loaded", refresh)
             is LoadState.Ready -> {
                 val data = libraryState.value
                 OutlinedTextField(
@@ -203,7 +173,7 @@ private fun StrategyList(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!BuildConfig.FIXTURE_ONLY && (data.isSnapshot || section == StrategySection.MONITOR)) {
+                    if (!BuildConfig.FIXTURE_ONLY) {
                         TextButton(onClick = refresh) {
                             Text(if (data.isSnapshot) "Check for updates" else "Refresh")
                         }
@@ -230,29 +200,10 @@ private fun StrategyList(
                         }
                     }
                     items(shown, key = { it.id }) { row ->
-                        if (section == StrategySection.MONITOR) {
-                            SignalCard(row, onOpen = { openEntry(row) })
-                        } else {
-                            StrategyCard(row, onOpen = { openEntry(row) })
-                        }
+                        StrategyCard(row, onOpen = { openEntry(row) })
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SignalCard(entry: StrategyEntry, onOpen: () -> Unit) {
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
-            Text(entry.name, style = MaterialTheme.typography.bodyMedium)
-            PublishedSignal(entry)
         }
     }
 }
@@ -270,12 +221,8 @@ private fun PublishedSignal(entry: StrategyEntry) {
 @Composable
 private fun StrategyCard(entry: StrategyEntry, onOpen: () -> Unit) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    if (entry.chartPath == null) {
-        Card(Modifier.fillMaxWidth(), colors = colors) { StrategyCardContent(entry) }
-    } else {
-        Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), colors = colors) {
-            StrategyCardContent(entry)
-        }
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), colors = colors) {
+        StrategyCardContent(entry)
     }
 }
 
@@ -312,11 +259,10 @@ private fun StrategyDetail(
     library: StrategyLibrary,
     entry: StrategyEntry,
     repository: StrategyLibraryRepository,
-    returnTitle: String,
     onBack: () -> Unit,
 ) {
     TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp)) {
-        Text("‹  $returnTitle")
+        Text("‹  Strategy Library")
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -345,11 +291,6 @@ private fun StrategyDetail(
         if (chartPath != null) {
             item {
                 SectionTitle("Equity curve")
-                Text(
-                    "Historical simulation",
-                    Modifier.padding(bottom = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
                 Chart(chartPath, entry, tab, library.isSnapshot, repository)
             }
         } else {
@@ -361,7 +302,7 @@ private fun StrategyDetail(
             if (metrics == null) {
                 Text("Selection metrics are unavailable")
             } else {
-                MetricTable(metrics, library.currency)
+                MetricTable(metrics)
             }
         }
     }
@@ -373,22 +314,20 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun MetricTable(metrics: SelectionMetrics, currency: String?) {
+private fun MetricTable(metrics: SelectionMetrics) {
     if (metrics.seasons.isNotEmpty()) {
         Text(
-            "Completed seasons · ${metrics.seasons.joinToString(", ")}",
+            "Completed selection seasons · ${metrics.seasons.joinToString(", ")}",
             Modifier.padding(top = 4.dp, bottom = 8.dp),
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    val equityLabel = currency?.let { "Final equity ($it)" } ?: "Final equity"
     val values = listOf(
         "Zero-rate Sharpe" to metrics.sharpe?.let(::number),
         "Maximum drawdown" to metrics.maxDrawdown?.let(::percent),
         "Total return" to metrics.totalReturn?.let(::percent),
         "Annualized return" to metrics.annualizedReturn?.let(::percent),
         "Annualized volatility" to metrics.annualizedVolatility?.let(::percent),
-        equityLabel to metrics.finalEquity?.let(::number),
         "Observations" to metrics.observations?.let { NumberFormat.getIntegerInstance().format(it) },
     )
     Surface(shape = MaterialTheme.shapes.medium) {
@@ -439,6 +378,15 @@ private fun Chart(
         }
         state
     }
+    val points = (chartState as? LoadState.Ready)?.value as? ChartContent.Points
+    val chartDate = points?.initial?.series?.end?.let { end ->
+        Instant.ofEpochSecond(end).atOffset(ZoneOffset.UTC).toLocalDate().toString()
+    } ?: entry.chartDataAsOf
+    Text(
+        chartDate?.let { "Historical simulation · Chart through $it" } ?: "Historical simulation",
+        Modifier.padding(bottom = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+    )
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }

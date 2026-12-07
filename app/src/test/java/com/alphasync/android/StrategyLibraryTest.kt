@@ -2,6 +2,7 @@ package com.alphasync.android
 
 import java.io.IOException
 import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +33,20 @@ class StrategyLibraryTest {
         assertTrue(library.entries.any { it.instrument == "Multi-asset portfolio" })
         assertNull(library.entries.last().chartPath)
         assertSvgCharts(repository, library)
+    }
+
+    @Test
+    fun chartDateIsOptionalAndIndependentOfLibraryDate() {
+        val payload = JSONObject(snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString())
+        val entries = payload.getJSONArray("entries")
+        val row = (0 until entries.length()).map(entries::getJSONObject)
+            .single { it.getString("id") == "buy_hold--gld" }
+        assertNull(fixtureRepository().load(LibraryTab.DAILY).entries.first().chartDataAsOf)
+
+        row.put("chart_data_as_of", "2025-12-31")
+        val library = parseLibrary(payload.toString(), LibraryTab.DAILY, SNAPSHOT_DAILY_PATH, true)
+        assertEquals("2025-12-31", library.entries.first().chartDataAsOf)
+        assertEquals("2026-12-04", library.dataAsOf)
     }
 
     @Test

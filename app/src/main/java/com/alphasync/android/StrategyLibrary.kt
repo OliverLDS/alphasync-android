@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.URL
+import java.time.LocalDate
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +35,7 @@ data class StrategyEntry(
     val selection: SelectionMetrics?,
     val pointsPath: String? = null,
     val overviewPath: String? = null,
+    val chartDataAsOf: String? = null,
 ) {
     internal val signalLabel: String?
         get() = signal?.trim()?.takeUnless { it.isBlank() || it.equals("na", ignoreCase = true) }
@@ -47,7 +49,6 @@ data class SelectionMetrics(
     val totalReturn: Double?,
     val annualizedReturn: Double?,
     val annualizedVolatility: Double?,
-    val finalEquity: Double?,
     val observations: Long?,
 )
 
@@ -242,6 +243,9 @@ internal fun parseLibrary(
             chartPath = curve,
             pointsPath = pointsPath,
             overviewPath = overviewPath,
+            chartDataAsOf = row.stringOrNull("chart_data_as_of")?.let {
+                runCatching { LocalDate.parse(it).toString() }.getOrNull()
+            },
             selection = metrics?.takeIf { it.optBoolean("available") }?.let {
                 val seasons = it.optJSONArray("completed_season_ids") ?: row.optJSONArray("ranking_seasons")
                 SelectionMetrics(
@@ -253,7 +257,6 @@ internal fun parseLibrary(
                     totalReturn = it.numberOrNull("return")?.toDouble(),
                     annualizedReturn = it.numberOrNull("annualized_return")?.toDouble(),
                     annualizedVolatility = it.numberOrNull("annualized_volatility")?.toDouble(),
-                    finalEquity = it.numberOrNull("final_equity")?.toDouble(),
                     observations = it.numberOrNull("observation_count")?.toLong(),
                 )
             },

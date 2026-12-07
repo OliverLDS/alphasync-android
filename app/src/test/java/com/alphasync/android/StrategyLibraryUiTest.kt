@@ -1,14 +1,18 @@
 package com.alphasync.android
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
@@ -20,12 +24,12 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w393dp-h873dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class StrategyMonitorTest {
+class StrategyLibraryUiTest {
     @get:Rule
     val compose = createComposeRule()
 
     @Test
-    fun monitorOpensUnhighlightedDetailsAndReusesTheNativeChartForHighlights() {
+    fun libraryShowsSignalsAndSeparatesChartCoverageFromSelectionSeasons() {
         val repository = StrategyLibraryRepository(
             published = AssetSource { error("Expected the bundled snapshot") },
             snapshot = AssetSource { path ->
@@ -36,25 +40,41 @@ class StrategyMonitorTest {
             fixtureOnly = true,
         )
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
-        compose.onNodeWithText("Monitor").performClick()
         awaitText("Bundled snapshot · Data through 2026-12-04")
-        compose.onNodeWithText("Strategy Monitor").assertIsDisplayed()
+        compose.onNodeWithText("Strategy Library").assertIsDisplayed()
+        compose.onNodeWithText("Monitor").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performTextInput("TLT")
-        val tltRow = hasClickAction() and hasText("TLT") and hasText("Buy-and-Hold")
+        val tltRow = hasClickAction() and hasText("TLT", substring = true) and hasText("Buy-and-Hold")
         compose.onNode(tltRow).performClick()
         compose.onNodeWithText("Current signal · Long").assertIsDisplayed()
         compose.onNodeWithText("No equity curve is published for this entry").assertIsDisplayed()
 
-        compose.onNodeWithText("‹  Strategy Monitor").performClick()
+        compose.onNodeWithText("‹  Strategy Library").performClick()
         compose.onNode(tltRow).assertIsDisplayed()
+        val search = compose.onNode(hasSetTextAction())
+        search.performTextClearance()
+        search.performTextInput("GLD")
+        compose.onNode(hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")).performClick()
+        awaitText("Historical simulation · Chart through 2025-12-31")
+        assertSelectionMetrics()
+
+        compose.onNodeWithText("‹  Strategy Library").performClick()
         compose.onNodeWithText("4H").performClick()
         awaitText("Bundled snapshot · Data through 2026-12-06")
         compose.onNode(
-            hasClickAction() and hasText("ETH/USDT-PERP") and hasText("Adaptive Momentum")
+            hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         ).performClick()
         awaitText("Expand chart")
         compose.onNodeWithText("Current signal · Flat").assertIsDisplayed()
         compose.onNodeWithText("Equity multiple").assertIsDisplayed()
+        compose.onNodeWithText("Historical simulation · Chart through 2026-12-06").assertIsDisplayed()
+        assertSelectionMetrics()
+    }
+
+    private fun assertSelectionMetrics() {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Observations"))
+        compose.onNodeWithText("Completed selection seasons · 2023, 2024, 2025").assertExists()
+        compose.onAllNodesWithText("Final equity", substring = true).assertCountEquals(0)
     }
 
     private fun awaitText(text: String) {
