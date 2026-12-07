@@ -1,9 +1,6 @@
 name: Android debug APK
 
 'on':
-  push:
-    branches: [android-strategy-monitor]
-    paths: ['app/**']
   workflow_dispatch:
     inputs:
       fixture_only:
