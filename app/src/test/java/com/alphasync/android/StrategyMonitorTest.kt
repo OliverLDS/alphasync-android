@@ -40,12 +40,13 @@ class StrategyMonitorTest {
         awaitText("Bundled snapshot · Data through 2026-12-04")
         compose.onNodeWithText("Strategy Monitor").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("TLT")
-        compose.onNodeWithText("TLT").performClick()
+        val tltRow = hasClickAction() and hasText("TLT") and hasText("Buy-and-Hold")
+        compose.onNode(tltRow).performClick()
         compose.onNodeWithText("Current signal · Long").assertIsDisplayed()
         compose.onNodeWithText("No equity curve is published for this entry").assertIsDisplayed()
 
         compose.onNodeWithText("‹  Strategy Monitor").performClick()
-        compose.onNodeWithText("TLT").assertIsDisplayed()
+        compose.onNode(tltRow).assertIsDisplayed()
         compose.onNodeWithText("4H").performClick()
         awaitText("Bundled snapshot · Data through 2026-12-06")
         compose.onNode(
