@@ -1,6 +1,7 @@
 package com.alphasync.android
 
 import android.util.Log
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,9 +70,11 @@ internal fun EquityPlot(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
-        PlotLegend(series)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PlotLegend(series) }
+            FullscreenButton(expanded = false) { expanded = true }
+        }
         PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp))
-        TextButton(onClick = { expanded = true }) { Text("Expand chart") }
     }
     if (expanded) {
         Dialog(
@@ -98,7 +106,7 @@ internal fun EquityPlot(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = { expanded = false }) { Text("Close") }
+                        FullscreenButton(expanded = true) { expanded = false }
                     }
                     PlotLegend(expandedSeries)
                     PlotWithAxes(
@@ -136,6 +144,36 @@ internal fun EquityPlot(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenButton(expanded: Boolean, onClick: () -> Unit) {
+    val label = if (expanded) "Exit fullscreen" else "Expand chart"
+    val color = MaterialTheme.colorScheme.primary
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { contentDescription = label },
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            val outer = size.width / 6
+            val inner = size.width * 5 / 12
+            val corner = if (expanded) inner else outer
+            val tip = if (expanded) outer else inner
+            val shape = Path().apply {
+                for (right in listOf(false, true)) {
+                    for (bottom in listOf(false, true)) {
+                        val x = if (right) size.width - corner else corner
+                        val y = if (bottom) size.height - corner else corner
+                        moveTo(x, if (bottom) size.height - tip else tip)
+                        lineTo(x, y)
+                        lineTo(if (right) size.width - tip else tip, y)
+                    }
+                }
+            }
+            drawPath(shape, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

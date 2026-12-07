@@ -2,18 +2,23 @@ package com.alphasync.android
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import java.util.concurrent.ConcurrentLinkedQueue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,9 +35,11 @@ class StrategyLibraryUiTest {
 
     @Test
     fun libraryShowsSignalsAndSeparatesChartCoverageFromSelectionSeasons() {
+        val reads = ConcurrentLinkedQueue<String>()
         val repository = StrategyLibraryRepository(
             published = AssetSource { error("Expected the bundled snapshot") },
             snapshot = AssetSource { path ->
+                reads.add(path)
                 readBundledAsset(path) { name ->
                     checkNotNull(javaClass.getResourceAsStream("/$name"))
                 }
@@ -64,16 +71,31 @@ class StrategyLibraryUiTest {
         compose.onNode(
             hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         ).performClick()
-        awaitText("Expand chart")
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithContentDescription("Expand chart").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Current signal · Flat").assertIsDisplayed()
         compose.onNodeWithText("Equity multiple").assertIsDisplayed()
         compose.onNodeWithText("Historical simulation · Chart through 2026-12-06").assertIsDisplayed()
+
+        fun fetchedFullChart() = reads.any {
+            "/curve-points/v1/adaptive-momentum-crypto-perpetual-eth-usdt-" in it
+        }
+
+        assertFalse(fetchedFullChart())
+        compose.onNodeWithText("Expand chart").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Expand chart").assertHasClickAction().performClick()
+        awaitText("Zoom in")
+        compose.waitUntil(timeoutMillis = 15_000) { fetchedFullChart() }
+        compose.onNodeWithContentDescription("Exit fullscreen").assertHasClickAction().performClick()
+        compose.onNodeWithText("Zoom in").assertDoesNotExist()
         assertSelectionMetrics()
     }
 
     private fun assertSelectionMetrics() {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Observations"))
         compose.onNodeWithText("Completed selection seasons · 2023, 2024, 2025").assertExists()
+        compose.onNodeWithText("Zero-rate Sortino").assertExists()
         compose.onAllNodesWithText("Final equity", substring = true).assertCountEquals(0)
     }
 

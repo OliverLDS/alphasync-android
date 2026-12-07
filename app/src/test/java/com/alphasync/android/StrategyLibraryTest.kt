@@ -50,6 +50,46 @@ class StrategyLibraryTest {
     }
 
     @Test
+    fun readsOptionalPublishedSortinoForBothTimeframes() {
+        for (tab in LibraryTab.entries) {
+            val path = if (tab == LibraryTab.DAILY) SNAPSHOT_DAILY_PATH else FOUR_HOUR_PATH
+            val payload = JSONObject(snapshot.read(path).decodeToString())
+            val ranked = payload.getJSONObject("ranking").getJSONArray("highlighted_entry_ids").getString(0)
+            val rows = payload.getJSONArray("entries")
+            val entry = (0 until rows.length()).map(rows::getJSONObject).single { it.getString("id") == ranked }
+            val metrics = entry.getJSONObject(if (tab == LibraryTab.DAILY) "selection" else "aggregate")
+
+            fun selection() = checkNotNull(parseLibrary(payload.toString(), tab, path, true).entries.first().selection)
+
+            assertNull(selection().sortino)
+            metrics.put("sortino_zero_rate", -0.75)
+            assertEquals(-0.75, checkNotNull(selection().sortino), 0.0)
+            metrics.put("sortino_zero_rate", JSONObject.NULL)
+            assertNull(selection().sortino)
+            metrics.put("sortino_zero_rate", "1.25")
+            assertNull(selection().sortino)
+        }
+    }
+
+    @Test
+    fun dailyUsesLegacyAggregateOnlyWhenSelectionIsAbsent() {
+        val payload = JSONObject(snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString())
+        val rows = payload.getJSONArray("entries")
+        val entry = (0 until rows.length()).map(rows::getJSONObject)
+            .single { it.getString("id") == "buy_hold--gld" }
+        entry.getJSONObject("aggregate").put("sortino_zero_rate", 2.5)
+        entry.getJSONObject("selection").put("sortino_zero_rate", JSONObject.NULL)
+
+        fun selection() =
+            checkNotNull(parseLibrary(payload.toString(), LibraryTab.DAILY, SNAPSHOT_DAILY_PATH, true).entries.first().selection)
+
+        assertNull(selection().sortino)
+        entry.remove("selection")
+        assertEquals(2.5, checkNotNull(selection().sortino), 0.0)
+        assertEquals(listOf("2023", "2024", "2025"), selection().seasons)
+    }
+
+    @Test
     fun fourHourSnapshotUsesAggregateAndDefinitionName() {
         val repository = fixtureRepository()
         val library = repository.load(LibraryTab.FOUR_HOUR)

@@ -45,6 +45,7 @@ data class StrategyEntry(
 data class SelectionMetrics(
     val seasons: List<String>,
     val sharpe: Double?,
+    val sortino: Double?,
     val maxDrawdown: Double?,
     val totalReturn: Double?,
     val annualizedReturn: Double?,
@@ -217,7 +218,7 @@ internal fun parseLibrary(
                 !svgName.matches(curve.removePrefix(chartFolder))))
         ) throw JSONException("Invalid entry or equity chart path")
         val metrics = when (tab) {
-            LibraryTab.DAILY -> row.optJSONObject("selection")
+            LibraryTab.DAILY -> row.optJSONObject("selection") ?: row.optJSONObject("aggregate")
             LibraryTab.FOUR_HOUR -> row.optJSONObject("aggregate")
         }
         val chartSlug = curve?.substringAfterLast('/')?.removeSuffix(".svg")
@@ -251,6 +252,7 @@ internal fun parseLibrary(
                 SelectionMetrics(
                     seasons = seasons?.strings().orEmpty(),
                     sharpe = it.numberOrNull("sharpe_zero_rate")?.toDouble(),
+                    sortino = it.numberOrNull("sortino_zero_rate")?.toDouble(),
                     maxDrawdown = it.numberOrNull(
                         if (tab == LibraryTab.DAILY) "maximum_drawdown" else "max_drawdown"
                     )?.toDouble(),

@@ -324,6 +324,7 @@ private fun MetricTable(metrics: SelectionMetrics) {
     }
     val values = listOf(
         "Zero-rate Sharpe" to metrics.sharpe?.let(::number),
+        "Zero-rate Sortino" to metrics.sortino?.let(::number),
         "Maximum drawdown" to metrics.maxDrawdown?.let(::percent),
         "Total return" to metrics.totalReturn?.let(::percent),
         "Annualized return" to metrics.annualizedReturn?.let(::percent),
