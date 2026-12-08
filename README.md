@@ -22,7 +22,7 @@ Tap **Arena** for the active-season paper simulation standings in the bundled sn
 
 ## Research Library pilot
 
-Tap **Research** to browse published plot thumbnails and open a plot. **Inflation and Labor Dashboard** shows the latest and previous observations, their dates, and the published changes when its brief is available. **View published chart** loads its original SVG on demand. Other plots open the published SVG with fullscreen zoom. The plot detail also links to its canonical page with **Open on web**.
+Tap **Research** to browse published plot thumbnails and open a plot. **Inflation and Labor Dashboard** shows the latest and previous observations, their dates, and the published changes when its brief is available. Its shared data date reflects the slowest required series, and each row shows its own observation dates. **View published chart** loads its original SVG on demand. Other plots open the published SVG with fullscreen zoom. The plot detail also links to its canonical page with **Open on web**.
 
 The app reads the plot registry from `/api/research-library/latest.json`. The optional `brief_table` points to JSON schema 1.0. The app accepts release-scoped brief, thumbnail, and SVG paths from the same release as the registry and caches validated assets by URL. Missing or invalid briefs use the published SVG. The offline snapshot includes three plots and a clearly labeled example brief with synthetic observation values.
 

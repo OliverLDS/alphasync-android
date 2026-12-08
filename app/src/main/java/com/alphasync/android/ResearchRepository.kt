@@ -165,8 +165,7 @@ private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: Strin
             val latest = row.observation("latest")
             val previous = row.observation("previous")
             val change = row.optionalNumber("change")
-            if (listOfNotNull(latest, previous).any { it.date > date } ||
-                (latest != null && previous != null && previous.date >= latest.date) ||
+            if ((latest != null && previous != null && previous.date >= latest.date) ||
                 ((latest != null && previous != null) != (change != null))
             ) {
                 throw JSONException("Invalid brief comparison")

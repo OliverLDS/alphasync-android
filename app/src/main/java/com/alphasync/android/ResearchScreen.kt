@@ -86,7 +86,7 @@ internal fun ResearchScreen(repository: ResearchRepository) {
                         ResearchEntryCard(
                             title = entry.title,
                             badge = null,
-                            subtitle = entry.dataAsOf?.let { "Data through $it" }.orEmpty(),
+                            subtitle = entry.dataAsOf?.let { "Shared data through $it" }.orEmpty(),
                             summary = entry.summary.orEmpty(),
                             thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
                             onOpen = { selectedId = entry.id },
@@ -136,7 +136,7 @@ private fun ResearchPlotDetail(
         ) {
             item {
                 Text(plot.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                date?.let { Text("Data through $it", style = MaterialTheme.typography.bodySmall) }
+                date?.let { Text("Shared data through $it", style = MaterialTheme.typography.bodySmall) }
                 if (isSnapshot) Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
                     webFailed = try {

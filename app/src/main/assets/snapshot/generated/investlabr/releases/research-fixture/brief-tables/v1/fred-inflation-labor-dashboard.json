@@ -12,11 +12,11 @@
           "change_unit": "pp",
           "source": "Example values",
           "latest": {
-            "date": "2026-10-01",
+            "date": "2026-12-01",
             "value": 2.5
           },
           "previous": {
-            "date": "2026-09-01",
+            "date": "2026-11-01",
             "value": 2.7
           },
           "change": -0.2

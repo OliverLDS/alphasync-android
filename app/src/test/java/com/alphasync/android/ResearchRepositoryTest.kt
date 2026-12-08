@@ -26,9 +26,10 @@ class ResearchRepositoryTest {
         val library = repository.load()
         assertFalse(library.isSnapshot)
         val detail = repository.loadDetail(library.entries.first(), false, svgDecoder) as ResearchDetail.Brief
+        assertEquals("2026-10-01", detail.value.dataAsOf)
         val inflation = detail.value.panels[0].rows.single()
-        assertEquals(BriefObservation("2026-10-01", 2.5), inflation.latest)
-        assertEquals(BriefObservation("2026-09-01", 2.7), inflation.previous)
+        assertEquals(BriefObservation("2026-12-01", 2.5), inflation.latest)
+        assertEquals(BriefObservation("2026-11-01", 2.7), inflation.previous)
         assertEquals(-0.2, inflation.change)
         val labor = detail.value.panels[1].rows
         assertEquals(0.0, labor.first().change)
@@ -68,14 +69,13 @@ class ResearchRepositoryTest {
     }
 
     @Test
-    fun briefWithAnObservationAfterItsDataDateUsesThePublishedSvg() {
+    fun briefWithSharedDataDateDifferentFromTheCatalogUsesThePublishedSvg() {
         val repository = repository { path ->
-            if (path != pilot.brief) {
-                readFixture(path)
+            val bytes = readFixture(path)
+            if (path == pilot.brief) {
+                JSONObject(bytes.decodeToString()).put("data_as_of", "2026-12-01").toString().encodeToByteArray()
             } else {
-                readFixture(path).decodeToString()
-                    .replace("\"date\": \"2026-10-01\"", "\"date\": \"2026-11-01\"")
-                    .encodeToByteArray()
+                bytes
             }
         }
         assertEquals(ResearchDetail.Svg("SVG"), repository.loadDetail(pilot, false, svgDecoder))
