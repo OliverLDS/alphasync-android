@@ -40,7 +40,7 @@ internal data class BriefRow(
     val change: Double?,
 )
 
-internal data class BriefObservation(val date: String, val value: Double?)
+internal data class BriefObservation(val date: String, val value: Double)
 
 internal sealed interface ResearchDetail<out T> {
     data class Brief(val value: ResearchBrief) : ResearchDetail<Nothing>
@@ -74,7 +74,7 @@ internal class ResearchRepository(
         isSnapshot: Boolean,
         decodeSvg: (ByteArray) -> T?,
     ): ResearchDetail<T> {
-        val brief = readAsset(plot.brief, isSnapshot) { parseResearchBrief(it, plot.id) }
+        val brief = readAsset(plot.brief, isSnapshot) { parseResearchBrief(it, plot.id, plot.dataAsOf) }
         if (brief != null) return ResearchDetail.Brief(brief)
         val svg = loadSvg(plot, isSnapshot, decodeSvg)
         return if (svg == null) ResearchDetail.Website else ResearchDetail.Svg(svg)
@@ -133,40 +133,52 @@ internal fun parseResearchLibrary(bytes: ByteArray, isSnapshot: Boolean): Resear
     val releaseId = registry.nonBlank("release_id")
     if (!releaseIdPattern.matches(releaseId)) throw JSONException("Invalid research release")
     val prefix = "/generated/investlabr/releases/$releaseId/"
-    val plots = registry.getJSONArray("plots").objects().map { row ->
+    val plots = registry.getJSONArray("plots").objects().filter { it.opt("published") != false }.map { row ->
         val slug = row.nonBlank("canonical_slug")
         if (!slugPattern.matches(slug)) throw JSONException("Invalid research page slug")
+        val id = row.nonBlank("id")
         ResearchPlot(
-            id = row.nonBlank("id"),
+            id = id,
             title = row.nonBlank("title"),
             summary = (row.opt("summary") as? String)?.takeIf { it.isNotBlank() },
             slug = slug,
             dataAsOf = row.dateOrNull("data_as_of"),
             thumbnail = row.asset("thumbnail", prefix, "thumbnails", "png"),
             svg = row.asset("plot_image", prefix, "plots", "svg"),
-            brief = row.asset("brief_table", prefix, "brief-tables/v1", "json"),
+            brief = row.asset("brief_table", prefix, "brief-tables/v1", "json")
+                ?.takeIf { it == "${prefix}brief-tables/v1/$id.json" },
         )
     }
     if (plots.distinctBy { it.id }.size != plots.size) throw JSONException("Duplicate research plots")
     return ResearchLibrary(plots, isSnapshot)
 }
 
-internal fun parseResearchBrief(bytes: ByteArray, plotId: String): ResearchBrief {
+private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: String?): ResearchBrief {
     val root = JSONObject(bytes.decodeToString())
     if (root.opt("schema_version") != "1.0" || root.opt("plot_id") != plotId) {
         throw JSONException("Unexpected brief version or plot")
     }
     val date = root.dateOrNull("data_as_of") ?: throw JSONException("Missing brief data date")
+    if (plotDate != null && date != plotDate) throw JSONException("Brief data date does not match its plot")
     val panels = root.getJSONArray("panels").objects().map { panel ->
         val rows = panel.getJSONArray("rows").objects().map { row ->
+            val latest = row.observation("latest")
+            val previous = row.observation("previous")
+            val change = row.optionalNumber("change")
+            if (listOfNotNull(latest, previous).any { it.date > date } ||
+                (latest != null && previous != null && previous.date >= latest.date) ||
+                ((latest != null && previous != null) != (change != null))
+            ) {
+                throw JSONException("Invalid brief comparison")
+            }
             BriefRow(
                 label = row.nonBlank("label"),
-                unit = row.getString("unit"),
-                changeUnit = row.getString("change_unit"),
+                unit = row.nonBlank("unit"),
+                changeUnit = row.nonBlank("change_unit"),
                 source = row.nonBlank("source"),
-                latest = row.observation("latest"),
-                previous = row.observation("previous"),
-                change = row.optionalNumber("change"),
+                latest = latest,
+                previous = previous,
+                change = change,
             )
         }
         if (rows.isEmpty()) throw JSONException("Empty research brief panel")
@@ -202,15 +214,16 @@ private fun JSONObject.dateOrNull(key: String): String? {
 }
 
 private fun JSONObject.observation(key: String): BriefObservation? {
-    val raw = opt(key) ?: return null
+    val raw = get(key)
     if (raw == JSONObject.NULL) return null
     val item = raw as? JSONObject ?: throw JSONException("Invalid observation")
     val date = item.dateOrNull("date") ?: throw JSONException("Missing observation date")
-    return BriefObservation(date, item.optionalNumber("value"))
+    val value = item.optionalNumber("value") ?: throw JSONException("Missing observation value")
+    return BriefObservation(date, value)
 }
 
 private fun JSONObject.optionalNumber(key: String): Double? {
-    val raw = opt(key) ?: return null
+    val raw = get(key)
     if (raw == JSONObject.NULL) return null
     return (raw as? Number)?.toDouble()?.takeIf { it.isFinite() }
         ?: throw JSONException("Invalid $key")

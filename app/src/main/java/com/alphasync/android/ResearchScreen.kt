@@ -179,8 +179,7 @@ private fun ResearchBriefRow(row: BriefRow) {
 
     fun observationText(observation: BriefObservation?): String? {
         if (observation == null) return null
-        val value = observation.value?.let { valueText(it, row.unit) } ?: "Unavailable"
-        return "$value\n${observation.date}"
+        return "${valueText(observation.value, row.unit)}\n${observation.date}"
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

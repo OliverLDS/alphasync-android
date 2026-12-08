@@ -68,6 +68,21 @@ class ResearchRepositoryTest {
     }
 
     @Test
+    fun briefWithAnObservationAfterItsDataDateUsesThePublishedSvg() {
+        val repository = repository { path ->
+            if (path != pilot.brief) {
+                readFixture(path)
+            } else {
+                readFixture(path).decodeToString()
+                    .replace("\"date\": \"2026-10-01\"", "\"date\": \"2026-11-01\"")
+                    .encodeToByteArray()
+            }
+        }
+        assertEquals(ResearchDetail.Svg("SVG"), repository.loadDetail(pilot, false, svgDecoder))
+        assertEquals(listOf(pilot.brief, pilot.svg), publishedReads)
+    }
+
+    @Test
     fun assetLinksOutsideTheRegistryReleaseOrAllowedDirectoriesAreNeverFetched() {
         val repository = repository { path ->
             assertEquals(RESEARCH_LIBRARY_PATH, path)
