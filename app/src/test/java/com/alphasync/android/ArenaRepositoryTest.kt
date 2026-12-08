@@ -18,11 +18,11 @@ class ArenaRepositoryTest {
 
         assertEquals("season-1", arena.seasonId)
         assertEquals("2026-09-01", arena.startedOn)
-        assertEquals("2026-12-06", arena.dataAsOf)
+        assertEquals("2026-12-07", arena.dataAsOf)
         assertEquals(
             listOf(
-                "portfolio--inverse_volatility_allocation",
                 "portfolio--equal_weight_rebalance",
+                "portfolio--inverse_volatility_allocation",
                 "chatgpt-project--risk-aware",
                 "chatgpt-project--macro-balanced",
                 "portfolio--cross_asset_trend_allocation",
@@ -31,11 +31,15 @@ class ArenaRepositoryTest {
         )
         val leader = arena.competitors.first()
         assertEquals(1, leader.seasonRank)
-        assertEquals(-0.0059, checkNotNull(leader.seasonReturn), 0.0)
-        assertEquals(-0.0129, checkNotNull(leader.maxDrawdown), 0.0)
+        assertEquals(-0.0072, checkNotNull(leader.seasonReturn), 0.0)
+        assertEquals(-0.0146, checkNotNull(leader.maxDrawdown), 0.0)
         for (competitor in arena.competitors) {
             val svg = repository.readChart(checkNotNull(competitor.chartPath))
             assertTrue(svg.decodeToString().contains("<svg"))
+            val points = repository.readChart(checkNotNull(competitor.pointsPath))
+            val series = parseEquitySeries(points, competitor.id, "1d")
+            assertEquals(listOf("evaluated_1", "benchmark"), series.lines.map { it.role })
+            assertEquals(listOf(98, 98), series.lines.map { it.points.size })
         }
     }
 

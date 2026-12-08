@@ -1,6 +1,9 @@
 name: Android debug APK
 
 'on':
+  push:
+    branches: [android-multi-asset-arena]
+    paths: ['app/**']
   workflow_dispatch:
     inputs:
       fixture_only:
@@ -61,6 +64,10 @@ jobs:
               for competitor in arena["competitors"]:
                   if path := competitor.get("equity_curve"):
                       assert b"<svg" in apk.read(f"assets/snapshot{path}")[:1024], path
+                  points = competitor["equity_curve_points"]
+                  chart = json.loads(gzip.decompress(apk.read(f"assets/snapshot{points}.gzip")))
+                  assert chart["entry_id"] == competitor["id"] and chart["timeframe"] == "1d", points
+              print(f"Verified {len(arena['competitors'])} bundled Arena point assets in the APK")
           if not count:
               sys.exit("No packaged chart data verified")
           print(f"Verified {count} bundled point and overview assets in the APK")

@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import java.util.concurrent.ConcurrentLinkedQueue
 import org.junit.Assert.assertFalse
-import org.json.JSONObject
+import java.io.IOException
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,10 +94,8 @@ class StrategyLibraryUiTest {
     }
 
     @Test
-    fun arenaShowsPublishedStandingsAndOpensTheCompetitorChart() {
-        val bundled = AssetSource { path ->
-            readBundledAsset(path) { name -> checkNotNull(javaClass.getResourceAsStream("/$name")) }
-        }
+    fun arenaOpensTheNativeChartFromPublishedSeasonPoints() {
+        val bundled = AssetSource(::readFixture)
         val library = StrategyLibraryRepository(
             published = AssetSource { error("Expected the bundled snapshot") },
             snapshot = bundled,
@@ -105,59 +103,36 @@ class StrategyLibraryUiTest {
         )
         compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled)) } }
         compose.onNodeWithText("Arena").performClick()
-        awaitText("Inverse Volatility")
+        awaitText("Equal Weight")
         compose.onNodeWithText("Multi-asset Arena").assertIsDisplayed()
-        compose.onNodeWithText("Season 1 · Paper simulation").assertIsDisplayed()
-        compose.onNode(hasClickAction() and hasText("Season rank · #1") and hasText("Inverse Volatility")).performClick()
-        compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithContentDescription("Inverse Volatility equity curve")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Published SVG chart").assertIsDisplayed()
+        compose.onNodeWithText("Bundled snapshot · Data through 2026-12-07").assertIsDisplayed()
+        compose.onNode(hasClickAction() and hasText("Season rank · #1") and hasText("Equal Weight")).performClick()
+        awaitText("Equity multiple")
+        compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand chart").performClick()
         compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
         compose.onNodeWithText("‹  Multi-asset Arena").performClick()
-        compose.onNodeWithText("Inverse Volatility").assertIsDisplayed()
+        compose.onNodeWithText("Equal Weight").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Strategy Library").assertIsDisplayed()
     }
 
     @Test
-    fun arenaUsesTheLibraryPlotWhenSeasonPointDataExists() {
-        fun asset(path: String) = readBundledAsset(path) { name ->
-            checkNotNull(javaClass.getResourceAsStream("/$name"))
-        }
-        val index = JSONObject(asset(ARENA_FIXTURE_PATH).decodeToString())
-        val competitors = index.getJSONArray("competitors")
-        val leader = (0 until competitors.length()).map(competitors::getJSONObject)
-            .single { it.getString("name") == "Inverse Volatility" }
-        val path = leader.getString("equity_curve").replace("/equity-curves/", "/curve-points/v1/")
-            .removeSuffix(".svg") + ".json"
-        leader.put("equity_curve_points", path)
-        val points = """
-            {
-              "schema_version":"1.0", "entry_id":"${leader.getString("id")}", "timeframe":"1d", "scale":"equity",
-              "normalization":{"initial_equity":1},
-              "displayed_range":{"datetime":["2026-09-01T00:00:00Z","2026-09-02T00:00:00Z"],"value":[1,1.05]},
-              "series":[{"role":"evaluated_1","label":"Strategy","points":[
-                {"datetime":"2026-09-01T00:00:00Z","value":1},
-                {"datetime":"2026-09-02T00:00:00Z","value":1.05}
-              ]}]
-            }
-        """.trimIndent().encodeToByteArray()
-        val repository = ArenaRepository(AssetSource { assetPath ->
-            when (assetPath) {
-                ARENA_FIXTURE_PATH -> index.toString().encodeToByteArray()
-                path -> points
-                else -> error("Unexpected asset $assetPath")
-            }
+    fun arenaFallsBackToPublishedSvgWhenThePointFileCannotBeRead() {
+        val repository = ArenaRepository(AssetSource { path ->
+            if ("/curve-points/" in path) throw IOException("Point file unavailable")
+            readFixture(path)
         })
         compose.setContent { MaterialTheme { ArenaScreen(repository) } }
-        awaitText("Inverse Volatility")
-        compose.onNodeWithText("Inverse Volatility").performClick()
-        awaitText("Equity multiple")
-        compose.onNodeWithContentDescription("Expand chart").assertHasClickAction()
-        compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
+        awaitText("Equal Weight")
+        compose.onNodeWithText("Equal Weight").performClick()
+        awaitText("Published SVG chart")
+        compose.onNodeWithContentDescription("Equal Weight equity curve").assertIsDisplayed()
+        compose.onNodeWithText("Equity multiple").assertDoesNotExist()
+    }
+
+    private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
+        checkNotNull(javaClass.getResourceAsStream("/$name"))
     }
 
     private fun assertSelectionMetrics() {

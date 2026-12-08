@@ -5,7 +5,7 @@
     "id": "season-1",
     "started_at": "2026-09-01T00:00:00Z"
   },
-  "data_as_of": "2026-12-06",
+  "data_as_of": "2026-12-07",
   "release_id": "arena-fixture",
   "arena_surfaces": [
     {
@@ -37,15 +37,15 @@
         "excluded_competitors": [],
         "leaderboards": {
           "season": [
-            "portfolio--inverse_volatility_allocation",
             "portfolio--equal_weight_rebalance",
+            "portfolio--inverse_volatility_allocation",
             "chatgpt-project--risk-aware",
             "chatgpt-project--macro-balanced",
             "portfolio--cross_asset_trend_allocation"
           ],
           "recent": [
-            "portfolio--inverse_volatility_allocation",
             "portfolio--equal_weight_rebalance",
+            "portfolio--inverse_volatility_allocation",
             "chatgpt-project--risk-aware",
             "chatgpt-project--macro-balanced",
             "portfolio--cross_asset_trend_allocation"
@@ -63,8 +63,9 @@
       "season_rank": 4,
       "season_return": -0.0598,
       "max_drawdown": -0.0635,
-      "data_as_of": "2026-12-06",
-      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-macro-balanced.svg"
+      "data_as_of": "2026-12-07",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-macro-balanced.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/arena-fixture/curve-points/v1/chatgpt-project-macro-balanced.json"
     },
     {
       "id": "chatgpt-project--risk-aware",
@@ -74,8 +75,9 @@
       "season_rank": 3,
       "season_return": -0.0485,
       "max_drawdown": -0.0511,
-      "data_as_of": "2026-12-06",
-      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-risk-aware.svg"
+      "data_as_of": "2026-12-07",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-risk-aware.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/arena-fixture/curve-points/v1/chatgpt-project-risk-aware.json"
     },
     {
       "id": "portfolio--cross_asset_trend_allocation",
@@ -85,30 +87,33 @@
       "season_rank": 5,
       "season_return": -0.2242,
       "max_drawdown": -0.2261,
-      "data_as_of": "2026-12-06",
-      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-cross-asset-trend-allocation.svg"
+      "data_as_of": "2026-12-07",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-cross-asset-trend-allocation.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/arena-fixture/curve-points/v1/portfolio-cross-asset-trend-allocation.json"
     },
     {
       "id": "portfolio--equal_weight_rebalance",
       "name": "Equal Weight",
       "competitor_type": "deterministic",
       "scope": "multi_asset",
-      "season_rank": 2,
+      "season_rank": 1,
       "season_return": -0.0072,
       "max_drawdown": -0.0146,
-      "data_as_of": "2026-12-06",
-      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-equal-weight-rebalance.svg"
+      "data_as_of": "2026-12-07",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-equal-weight-rebalance.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/arena-fixture/curve-points/v1/portfolio-equal-weight-rebalance.json"
     },
     {
       "id": "portfolio--inverse_volatility_allocation",
       "name": "Inverse Volatility",
       "competitor_type": "deterministic",
       "scope": "multi_asset",
-      "season_rank": 1,
-      "season_return": -0.0059,
+      "season_rank": 2,
+      "season_return": -0.0086,
       "max_drawdown": -0.0129,
-      "data_as_of": "2026-12-06",
-      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-inverse-volatility-allocation.svg"
+      "data_as_of": "2026-12-07",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-inverse-volatility-allocation.svg",
+      "equity_curve_points": "/generated/tradesimr/releases/arena-fixture/curve-points/v1/portfolio-inverse-volatility-allocation.json"
     }
   ]
 }
