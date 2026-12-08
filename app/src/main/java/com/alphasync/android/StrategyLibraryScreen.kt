@@ -317,7 +317,7 @@ private fun Chart(
                 LoadState.Ready(ChartContent.Points(series))
             } else try {
                 val bytes = withContext(Dispatchers.IO) { repository.loadChart(path, isSnapshot) }
-                val bitmap = withContext(Dispatchers.Default) { renderEquityChart(bytes) }
+                val bitmap = withContext(Dispatchers.Default) { renderPublishedSvg(bytes) }
                 LoadState.Ready(ChartContent.Svg(bitmap))
             } catch (_: IOException) {
                 LoadState.Failed
@@ -346,7 +346,7 @@ private fun Chart(
                 } else null
                 EquityPlot(content.initial.series, entry.name, loadFull)
             }
-            is ChartContent.Svg -> PublishedSvgImage(content.bitmap, entry.name)
+            is ChartContent.Svg -> PublishedSvgImage(content.bitmap, "${entry.name} equity curve")
         }
     }
 }

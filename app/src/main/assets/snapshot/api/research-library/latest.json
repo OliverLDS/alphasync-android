@@ -1,0 +1,34 @@
+{
+  "schema_version": "2.0-alphasync.3",
+  "release_id": "research-fixture",
+  "plots": [
+    {
+      "id": "fred-inflation-labor-dashboard",
+      "title": "Inflation and Labor Dashboard",
+      "summary": "A four-panel FRED board linking realized inflation, market inflation expectations, labor-market slack, and wage pressure in one macro briefing view.",
+      "canonical_slug": "fred-inflation-labor-dashboard",
+      "data_as_of": "2026-10-01",
+      "thumbnail": "/generated/investlabr/releases/research-fixture/thumbnails/macro/fred-inflation-labor-dashboard.png",
+      "plot_image": "/generated/investlabr/releases/research-fixture/plots/macro/fred-inflation-labor-dashboard.svg",
+      "brief_table": "/generated/investlabr/releases/research-fixture/brief-tables/v1/fred-inflation-labor-dashboard.json"
+    },
+    {
+      "id": "fred-balance-sheet-mirror-board",
+      "title": "Federal Reserve Balance-Sheet Mirror Board",
+      "summary": "A FRED-based balance-sheet board that shows the asset side, the liability side, and the recent cumulative changes driving the latest moves.",
+      "canonical_slug": "fred-balance-sheet-mirror-board",
+      "data_as_of": "2026-12-02",
+      "thumbnail": "/generated/investlabr/releases/research-fixture/thumbnails/macro/fred-balance-sheet-mirror-board.png",
+      "plot_image": "/generated/investlabr/releases/research-fixture/plots/macro/fred-balance-sheet-mirror-board.svg"
+    },
+    {
+      "id": "macro-factor-heatmap",
+      "title": "Macro Factor Exposure Heatmap",
+      "summary": "A cross-sectional heatmap of standardized factor sensitivities for a tech, AI, and crypto-linked equity universe, with the economic story focused on non-market factors.",
+      "canonical_slug": "macro-factor-heatmap",
+      "data_as_of": "2026-12-04",
+      "thumbnail": "/generated/investlabr/releases/research-fixture/thumbnails/markets/macro-factor-heatmap.png",
+      "plot_image": "/generated/investlabr/releases/research-fixture/plots/markets/macro-factor-heatmap.svg"
+    }
+  ]
+}

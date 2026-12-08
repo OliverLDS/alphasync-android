@@ -101,7 +101,8 @@ class StrategyLibraryUiTest {
             snapshot = bundled,
             fixtureOnly = true,
         )
-        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled)) } }
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
         compose.onNodeWithText("Arena").performClick()
         awaitText("Equal Weight")
         compose.onNodeWithText("Multi-asset Arena").assertIsDisplayed()
@@ -129,6 +130,36 @@ class StrategyLibraryUiTest {
         awaitText("Published SVG chart")
         compose.onNodeWithContentDescription("Equal Weight equity curve").assertIsDisplayed()
         compose.onNodeWithText("Equity multiple").assertDoesNotExist()
+    }
+
+    @Test
+    fun researchShowsTheBriefFirstAndKeepsTheLegacySvgZoomable() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path ->
+            reads.add(path)
+            readFixture(path)
+        }
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
+        compose.onNodeWithText("Research").performClick()
+        awaitText("Inflation and Labor Dashboard")
+        compose.onNodeWithText("Research Library").assertIsDisplayed()
+        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        awaitText("Example core inflation")
+        compose.onNodeWithText("Open on web").assertHasClickAction()
+        compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
+        assertFalse(reads.any { "/plots/" in it })
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("View published chart"))
+        compose.onNodeWithText("View published chart").performClick()
+        awaitText("Published SVG chart")
+        compose.onNodeWithText("‹ Research Library").performClick()
+        val legacyTitle = "Federal Reserve Balance-Sheet Mirror Board"
+        compose.onNodeWithText(legacyTitle).performClick()
+        awaitText("Published SVG chart")
+        compose.onNodeWithContentDescription("Expand chart").performClick()
+        compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
     }
 
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->

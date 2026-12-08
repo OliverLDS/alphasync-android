@@ -1,10 +1,13 @@
 name: Android debug APK
 
 'on':
+  push:
+    branches: [android-research-library]
+    paths: ['app/**']
   workflow_dispatch:
     inputs:
       fixture_only:
-        description: Use bundled snapshots for both libraries
+        description: Use bundled snapshots
         type: boolean
         default: false
 
@@ -65,6 +68,14 @@ jobs:
                   chart = json.loads(gzip.decompress(apk.read(f"assets/snapshot{points}.gzip")))
                   assert chart["entry_id"] == competitor["id"] and chart["timeframe"] == "1d", points
               print(f"Verified {len(arena['competitors'])} bundled Arena point assets in the APK")
+              research = json.loads(apk.read("assets/snapshot/api/research-library/latest.json"))
+              for plot in research["plots"]:
+                  assert apk.read(f"assets/snapshot{plot['thumbnail']}").startswith(b"\x89PNG\r\n\x1a\n")
+                  assert b"<svg" in apk.read(f"assets/snapshot{plot['plot_image']}")[:1024]
+                  if path := plot.get("brief_table"):
+                      brief = json.loads(apk.read(f"assets/snapshot{path}"))
+                      assert brief["plot_id"] == plot["id"] and brief["schema_version"] == "1.0"
+              print(f"Verified {len(research['plots'])} bundled Research plots in the APK")
           if not count:
               sys.exit("No packaged chart data verified")
           print(f"Verified {count} bundled point and overview assets in the APK")

@@ -16,22 +16,22 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PublishedSvgImage(bitmap: Bitmap, name: String) {
+internal fun PublishedSvgImage(bitmap: Bitmap, description: String) {
     Image(
         bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-        contentDescription = "$name equity curve",
+        contentDescription = description,
         modifier = Modifier.fillMaxWidth()
             .aspectRatio(bitmap.width.toFloat() / bitmap.height)
             .clip(MaterialTheme.shapes.medium),
     )
 }
 
-internal fun renderEquityChart(bytes: ByteArray): Bitmap {
+internal fun renderPublishedSvg(bytes: ByteArray): Bitmap {
     SVG.setInternalEntitiesEnabled(false)
     val svg = bytes.inputStream().use { SVG.getFromInputStream(it) }
     val aspectRatio = svg.documentAspectRatio
     if (!aspectRatio.isFinite() || aspectRatio <= 0f) {
-        throw IOException("Invalid equity chart dimensions")
+        throw IOException("Invalid published SVG dimensions")
     }
     if (svg.documentViewBox == null) {
         svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)

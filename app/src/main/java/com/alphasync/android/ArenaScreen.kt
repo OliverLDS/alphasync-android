@@ -1,23 +1,15 @@
 package com.alphasync.android
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,19 +21,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.caverock.androidsvg.SVGParseException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -193,7 +177,7 @@ private fun ArenaChart(path: String, competitor: ArenaCompetitor, repository: Ar
                 LoadState.Ready(ChartContent.Points(InitialEquitySeries(points, isOverview = false)))
             } else try {
                 val svg = withContext(Dispatchers.IO) { repository.readChart(path) }
-                LoadState.Ready(ChartContent.Svg(withContext(Dispatchers.Default) { renderEquityChart(svg) }))
+                LoadState.Ready(ChartContent.Svg(withContext(Dispatchers.Default) { renderPublishedSvg(svg) }))
             } catch (_: IOException) {
                 LoadState.Failed
             } catch (_: SVGParseException) {
@@ -207,70 +191,11 @@ private fun ArenaChart(path: String, competitor: ArenaCompetitor, repository: Ar
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
         is LoadState.Ready -> when (val chart = state.value) {
             is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name)
-            is ChartContent.Svg -> ArenaSvgViewer(chart.bitmap, competitor.name)
+            is ChartContent.Svg -> PublishedSvgViewer(chart.bitmap, competitor.name, "${competitor.name} equity curve")
         }
     }
 }
 
-@Composable
-private fun ArenaSvgViewer(bitmap: Bitmap, name: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Published SVG chart", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        FullscreenButton(expanded = false) { expanded = true }
-    }
-    PublishedSvgImage(bitmap, name)
-    if (expanded) {
-        Dialog(
-            onDismissRequest = { expanded = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                var zoom by remember { mutableStateOf(1f) }
-                var pan by remember { mutableStateOf(Offset.Zero) }
-                Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        FullscreenButton(expanded = true) { expanded = false }
-                    }
-                    Box(
-                        Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(bitmap) {
-                            detectTransformGestures { _, drag, scale, _ ->
-                                zoom = (zoom * scale).coerceIn(1f, 5f)
-                                val xLimit = size.width * (zoom - 1f) / 2
-                                val yLimit = size.height * (zoom - 1f) / 2
-                                pan = Offset(
-                                    (pan.x + drag.x).coerceIn(-xLimit, xLimit),
-                                    (pan.y + drag.y).coerceIn(-yLimit, yLimit),
-                                )
-                            }
-                        },
-                    ) {
-                        Image(
-                            bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                            contentDescription = "$name equity curve",
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                                translationX = pan.x
-                                translationY = pan.y
-                            },
-                        )
-                    }
-                    TextButton(
-                        enabled = zoom > 1f,
-                        onClick = {
-                            zoom = 1f
-                            pan = Offset.Zero
-                        },
-                    ) {
-                        Text("Reset zoom")
-                    }
-                }
-            }
-        }
-    }
-}
 
 private fun seasonLabel(snapshot: ArenaSnapshot): String =
     snapshot.seasonId.replace('-', ' ').replaceFirstChar { it.titlecase() }

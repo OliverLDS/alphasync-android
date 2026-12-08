@@ -28,7 +28,7 @@ class EquityChartTest {
             val paths = library.entries.mapNotNull(StrategyEntry::chartPath)
             assertEquals(3, paths.size)
             for (path in paths) {
-                val bitmap = renderEquityChart(repository.loadChart(path, library.isSnapshot))
+                val bitmap = renderPublishedSvg(repository.loadChart(path, library.isSnapshot))
                 try {
                     val nearBottomRight = bitmap.getPixel(bitmap.width * 95 / 100, bitmap.height * 95 / 100)
                     assertEquals("Expected the chart background to fill $path", 255, Color.alpha(nearBottomRight))

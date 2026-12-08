@@ -23,14 +23,19 @@ import androidx.compose.ui.Modifier
 private enum class Destination(val label: String) {
     LIBRARY("Library"),
     ARENA("Arena"),
+    RESEARCH("Research"),
 }
 
 @Composable
-internal fun AlphaSyncApp(library: StrategyLibraryRepository, arena: ArenaRepository) {
+internal fun AlphaSyncApp(
+    library: StrategyLibraryRepository,
+    arena: ArenaRepository,
+    research: ResearchRepository,
+) {
     var destinationName by rememberSaveable { mutableStateOf(Destination.LIBRARY.name) }
     val destination = Destination.valueOf(destinationName)
     val state = rememberSaveableStateHolder()
-    BackHandler(destination == Destination.ARENA) { destinationName = Destination.LIBRARY.name }
+    BackHandler(destination != Destination.LIBRARY) { destinationName = Destination.LIBRARY.name }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -53,6 +58,7 @@ internal fun AlphaSyncApp(library: StrategyLibraryRepository, arena: ArenaReposi
                 when (destination) {
                     Destination.LIBRARY -> StrategyLibraryApp(library)
                     Destination.ARENA -> ArenaScreen(arena)
+                    Destination.RESEARCH -> ResearchScreen(research)
                 }
             }
         }

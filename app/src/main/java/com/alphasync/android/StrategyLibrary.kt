@@ -64,7 +64,8 @@ class StrategyLibraryRepository(
     chartCacheDirectory: File? = null,
     private val chartTiming: (String) -> Unit = {},
 ) {
-    private val chartCache = EquitySeriesCache(chartCacheDirectory)
+    private val chartCache = EquitySeriesCache()
+    private val chartFiles = ImmutableAssetCache(chartCacheDirectory)
     // Call from an I/O dispatcher. A fallback keeps the JSON and all its charts on the same source.
     fun load(tab: LibraryTab): StrategyLibrary {
         if (!fixtureOnly) {
@@ -116,14 +117,14 @@ class StrategyLibraryRepository(
         }
 
         if (!isSnapshot) {
-            val cached = withContext(Dispatchers.IO) { chartCache.readDisk(path) }
+            val cached = withContext(Dispatchers.IO) { chartFiles.readDisk(path) }
             if (cached != null) {
                 try {
                     val series = decodePoints(cached, entry, tab, "disk")
                     chartCache.remember(key, series)
                     return series
                 } catch (_: JSONException) {
-                    withContext(Dispatchers.IO) { chartCache.removeDisk(path) }
+                    withContext(Dispatchers.IO) { chartFiles.removeDisk(path) }
                 }
             }
         }
@@ -139,7 +140,7 @@ class StrategyLibraryRepository(
         chartTiming("source=$source read_ms=${(System.nanoTime() - started) / 1_000_000} decoded_bytes=${bytes.size}")
         val series = decodePoints(bytes, entry, tab, source)
         chartCache.remember(key, series)
-        if (!isSnapshot) withContext(Dispatchers.IO) { chartCache.writeDisk(path, bytes) }
+        if (!isSnapshot) withContext(Dispatchers.IO) { chartFiles.writeDisk(path, bytes) }
         return series
     }
 
@@ -294,7 +295,11 @@ internal fun readPublishedAsset(path: String): ByteArray {
         connection.readTimeout = 8_000
         if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
         val contentType = connection.contentType?.substringBefore(';')?.trim()
-        val expectedType = if (path.endsWith(".svg")) "image/svg+xml" else "application/json"
+        val expectedType = when {
+            path.endsWith(".svg") -> "image/svg+xml"
+            path.endsWith(".png") -> "image/png"
+            else -> "application/json"
+        }
         if (!expectedType.equals(contentType, ignoreCase = true)) throw IOException("Unexpected asset type")
         return connection.inputStream.use { it.readBounded() }
     } finally {

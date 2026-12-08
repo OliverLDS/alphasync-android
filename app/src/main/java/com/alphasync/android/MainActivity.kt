@@ -25,9 +25,15 @@ class MainActivity : ComponentActivity() {
             chartCacheDirectory = File(cacheDir, "equity-points-v1"),
             chartTiming = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
         )
+        val research = ResearchRepository(
+            published = AssetSource(::readPublishedAsset),
+            bundled = bundled,
+            fixtureOnly = BuildConfig.FIXTURE_ONLY,
+            cacheDirectory = File(cacheDir, "research-assets-v1"),
+        )
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
-                AlphaSyncApp(repository, ArenaRepository(bundled))
+                AlphaSyncApp(repository, ArenaRepository(bundled), research)
             }
         }
     }

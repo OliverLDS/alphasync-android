@@ -1,0 +1,217 @@
+package com.alphasync.android
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.caverock.androidsvg.SVGParseException
+import java.io.IOException
+import java.text.NumberFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+
+@Composable
+internal fun ResearchScreen(repository: ResearchRepository) {
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val libraryState = key(attempt) {
+        val state by produceState<LoadState<ResearchLibrary>>(LoadState.Loading, repository) {
+            value = try {
+                LoadState.Ready(withContext(Dispatchers.IO) { repository.load() })
+            } catch (_: IOException) {
+                LoadState.Failed
+            } catch (_: JSONException) {
+                LoadState.Failed
+            }
+        }
+        state
+    }
+    val library = (libraryState as? LoadState.Ready)?.value
+    val plot = library?.entries?.firstOrNull { it.id == selectedId }
+    BackHandler(selectedId != null) { selectedId = null }
+    if (library != null && plot != null) {
+        key(plot.id) { ResearchPlotDetail(repository, plot, library.isSnapshot) { selectedId = null } }
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ResearchHeading("Research Library")
+        when (libraryState) {
+            LoadState.Loading -> LoadingIndicator("Loading Research Library")
+            LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
+            is LoadState.Ready -> {
+                val data = libraryState.value
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (data.isSnapshot) item {
+                        Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
+                        if (!BuildConfig.FIXTURE_ONLY) {
+                            TextButton(onClick = { attempt++ }) { Text("Check for updates") }
+                        }
+                    }
+                    if (data.entries.isEmpty()) item { Text("No research plots available") }
+                    items(data.entries, key = { it.id }) { entry ->
+                        ResearchEntryCard(
+                            title = entry.title,
+                            badge = null,
+                            subtitle = entry.dataAsOf?.let { "Data through $it" }.orEmpty(),
+                            summary = entry.summary.orEmpty(),
+                            thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
+                            onOpen = { selectedId = entry.id },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResearchThumbnail(repository: ResearchRepository, plot: ResearchPlot, isSnapshot: Boolean) {
+    if (plot.thumbnail == null) return
+    val image by produceState<Bitmap?>(null, repository, plot.thumbnail, isSnapshot) {
+        value = withContext(Dispatchers.IO) {
+            repository.loadThumbnail(plot, isSnapshot) { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
+    }
+    image?.let { bitmap ->
+        Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.size(64.dp))
+    }
+}
+
+@Composable
+private fun ResearchPlotDetail(
+    repository: ResearchRepository,
+    plot: ResearchPlot,
+    isSnapshot: Boolean,
+    onBack: () -> Unit,
+) {
+    val state by produceState<ResearchDetail<Bitmap>?>(null, repository, plot, isSnapshot) {
+        value = withContext(Dispatchers.IO) { repository.loadDetail(plot, isSnapshot, ::decodeSvg) }
+    }
+    val uriHandler = LocalUriHandler.current
+    var webFailed by remember { mutableStateOf(false) }
+    var showSvg by rememberSaveable { mutableStateOf(false) }
+    val brief = (state as? ResearchDetail.Brief)?.value
+    val date = brief?.dataAsOf ?: plot.dataAsOf
+    Column(Modifier.fillMaxSize()) {
+        TextButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp)) {
+            Text("‹ Research Library")
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(plot.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                date?.let { Text("Data through $it", style = MaterialTheme.typography.bodySmall) }
+                if (isSnapshot) Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    webFailed = try {
+                        uriHandler.openUri(plot.webUrl)
+                        false
+                    } catch (_: IllegalArgumentException) {
+                        true
+                    }
+                }) { Text("Open on web") }
+                if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
+            }
+            when (val detail = state) {
+                null -> item { LoadingIndicator("Loading research") }
+                ResearchDetail.Website -> item { Text("Published chart unavailable in the app") }
+                is ResearchDetail.Svg -> item { PublishedSvgViewer(detail.value, plot.title, plot.title) }
+                is ResearchDetail.Brief -> {
+                    for (panel in detail.value.panels) {
+                        item {
+                            Text(panel.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        }
+                        items(panel.rows) { row -> ResearchBriefRow(row) }
+                    }
+                    if (plot.svg != null) item {
+                        if (showSvg) ResearchFullChart(repository, plot, isSnapshot)
+                        else TextButton(onClick = { showSvg = true }) { Text("View published chart") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResearchBriefRow(row: BriefRow) {
+    val format = remember {
+        NumberFormat.getNumberInstance().apply { maximumFractionDigits = 8 }
+    }
+    fun valueText(value: Double, unit: String): String =
+        listOf(format.format(value), unit).filter { it.isNotBlank() }.joinToString(" ")
+
+    fun observationText(observation: BriefObservation?): String? {
+        if (observation == null) return null
+        val value = observation.value?.let { valueText(it, row.unit) } ?: "Unavailable"
+        return "$value\n${observation.date}"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(row.label, style = MaterialTheme.typography.titleMedium)
+        Text(row.source, style = MaterialTheme.typography.bodySmall)
+        ResearchMetricTable(
+            listOf(
+                "Latest" to observationText(row.latest),
+                "Previous" to observationText(row.previous),
+                "Change" to row.change?.let { valueText(it, row.changeUnit) },
+            ),
+        )
+    }
+}
+
+@Composable
+private fun ResearchFullChart(repository: ResearchRepository, plot: ResearchPlot, isSnapshot: Boolean) {
+    val state by produceState<LoadState<Bitmap>>(LoadState.Loading, repository, plot, isSnapshot) {
+        value = withContext(Dispatchers.IO) {
+            repository.loadSvg(plot, isSnapshot, ::decodeSvg)?.let { LoadState.Ready(it) } ?: LoadState.Failed
+        }
+    }
+    when (val chart = state) {
+        LoadState.Loading -> LoadingIndicator("Loading published chart")
+        LoadState.Failed -> Text("Published chart unavailable in the app")
+        is LoadState.Ready -> PublishedSvgViewer(chart.value, plot.title, plot.title)
+    }
+}
+
+private fun decodeSvg(bytes: ByteArray): Bitmap? = try {
+    renderPublishedSvg(bytes)
+} catch (_: SVGParseException) {
+    null
+}

@@ -4,7 +4,7 @@ A read-only Kotlin and Jetpack Compose prototype for the Daily and 4H Strategy L
 
 ## Build and install on a phone
 
-1. Open the [Android repository's Actions tab](https://github.com/OliverLDS/alphasync-android/actions) and choose **Android debug APK → Run workflow**. Check **Use bundled snapshots for both libraries** for a deterministic offline test. Leave it unchecked to try the published sources with a bundled fallback. The Ubuntu runner installs the SDK packages, runs the JVM tests, and builds the APK.
+1. Open the [Android repository's Actions tab](https://github.com/OliverLDS/alphasync-android/actions) and choose **Android debug APK → Run workflow**. Check **Use bundled snapshots** for a deterministic offline test. Leave it unchecked to try the published sources with a bundled fallback. The Ubuntu runner installs the SDK packages, runs the JVM tests, and builds the APK.
 2. Open the successful run and download **AlphaSync-debug.apk** under **Artifacts**. Open the downloaded APK on a phone running Android 8.0 or newer. If Android prompts you, allow app installs for the file manager or browser you used to open the APK. Debug builds from different runners may have different signing keys. If an update is rejected, uninstall the previous debug build and install the downloaded APK.
 3. Launch **AlphaSync**, choose **Daily**, and open **Buy-and-Hold · GLD** in the fixture. Check the equity curve, the completed seasons, and the selection metrics. Go back, switch to **4H**, and open **Adaptive Momentum · ETH/USDT-PERP**. Try searching for an instrument and returning from detail with Android's Back gesture. In an offline fixture build, both tabs should show **Bundled snapshot** even in airplane mode.
 
@@ -19,6 +19,12 @@ The data date on the list describes the library’s snapshot. Strategy detail re
 ## Multi-asset Arena
 
 Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena uses bundled data while a stable public discovery endpoint is pending.
+
+## Research Library pilot
+
+Tap **Research** to browse published plot thumbnails and open a plot. **Inflation and Labor Dashboard** shows the latest and previous observations, their dates, and the published changes when its brief is available. **View published chart** loads its original SVG on demand. Other plots open the published SVG with fullscreen zoom. The plot detail also links to its canonical page with **Open on web**.
+
+The app reads the plot registry from `/api/research-library/latest.json`. The optional `brief_table` points to JSON schema 1.0. The app accepts release-scoped brief, thumbnail, and SVG paths from the same release as the registry and caches validated assets by URL. Missing or invalid briefs use the published SVG. The offline snapshot includes three plots and a clearly labeled example brief with synthetic observation values.
 
 ## Published data and Daily discovery
 

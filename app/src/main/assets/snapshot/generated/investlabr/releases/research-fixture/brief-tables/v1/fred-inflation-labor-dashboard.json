@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "plot_id": "fred-inflation-labor-dashboard",
+  "data_as_of": "2026-10-01",
+  "panels": [
+    {
+      "title": "Inflation · example observations",
+      "rows": [
+        {
+          "label": "Example core inflation",
+          "unit": "%",
+          "change_unit": "pp",
+          "source": "Example values",
+          "latest": {
+            "date": "2026-10-01",
+            "value": 2.5
+          },
+          "previous": {
+            "date": "2026-09-01",
+            "value": 2.7
+          },
+          "change": -0.2
+        }
+      ]
+    },
+    {
+      "title": "Labor · example observations",
+      "rows": [
+        {
+          "label": "Example unemployment rate",
+          "unit": "%",
+          "change_unit": "pp",
+          "source": "Example values",
+          "latest": {
+            "date": "2026-10-01",
+            "value": 4.2
+          },
+          "previous": {
+            "date": "2026-09-01",
+            "value": 4.2
+          },
+          "change": 0
+        },
+        {
+          "label": "Example payroll change",
+          "unit": "thousand jobs",
+          "change_unit": "thousand jobs",
+          "source": "Example values",
+          "latest": null,
+          "previous": {
+            "date": "2026-09-01",
+            "value": 95
+          },
+          "change": null
+        }
+      ]
+    }
+  ]
+}
