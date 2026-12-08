@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0-alphasync.6",
+  "status": "active",
+  "season": {
+    "id": "season-1",
+    "started_at": "2026-09-01T00:00:00Z"
+  },
+  "data_as_of": "2026-12-06",
+  "release_id": "arena-fixture",
+  "arena_surfaces": [
+    {
+      "id": "multi-asset",
+      "title": "Multi-asset Arena",
+      "path": "/arena/",
+      "scope": "multi_asset",
+      "competitor_types": [
+        "llm",
+        "deterministic"
+      ],
+      "allow_midseason_join": true,
+      "historical_seasons_available": true,
+      "competitor_ids": [
+        "chatgpt-project--macro-balanced",
+        "chatgpt-project--risk-aware",
+        "portfolio--cross_asset_trend_allocation",
+        "portfolio--equal_weight_rebalance",
+        "portfolio--inverse_volatility_allocation"
+      ],
+      "ranking": {
+        "eligible_competitor_ids": [
+          "chatgpt-project--macro-balanced",
+          "chatgpt-project--risk-aware",
+          "portfolio--cross_asset_trend_allocation",
+          "portfolio--equal_weight_rebalance",
+          "portfolio--inverse_volatility_allocation"
+        ],
+        "excluded_competitors": [],
+        "leaderboards": {
+          "season": [
+            "portfolio--inverse_volatility_allocation",
+            "portfolio--equal_weight_rebalance",
+            "chatgpt-project--risk-aware",
+            "chatgpt-project--macro-balanced",
+            "portfolio--cross_asset_trend_allocation"
+          ],
+          "recent": [
+            "portfolio--inverse_volatility_allocation",
+            "portfolio--equal_weight_rebalance",
+            "chatgpt-project--risk-aware",
+            "chatgpt-project--macro-balanced",
+            "portfolio--cross_asset_trend_allocation"
+          ]
+        }
+      }
+    }
+  ],
+  "competitors": [
+    {
+      "id": "chatgpt-project--macro-balanced",
+      "name": "ChatGPT Macro Balanced",
+      "competitor_type": "llm",
+      "scope": "multi_asset",
+      "season_rank": 4,
+      "season_return": -0.0598,
+      "max_drawdown": -0.0635,
+      "data_as_of": "2026-12-06",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-macro-balanced.svg"
+    },
+    {
+      "id": "chatgpt-project--risk-aware",
+      "name": "ChatGPT Risk Aware",
+      "competitor_type": "llm",
+      "scope": "multi_asset",
+      "season_rank": 3,
+      "season_return": -0.0485,
+      "max_drawdown": -0.0511,
+      "data_as_of": "2026-12-06",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/chatgpt-project-risk-aware.svg"
+    },
+    {
+      "id": "portfolio--cross_asset_trend_allocation",
+      "name": "Cross-Asset Trend",
+      "competitor_type": "deterministic",
+      "scope": "multi_asset",
+      "season_rank": 5,
+      "season_return": -0.2242,
+      "max_drawdown": -0.2261,
+      "data_as_of": "2026-12-06",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-cross-asset-trend-allocation.svg"
+    },
+    {
+      "id": "portfolio--equal_weight_rebalance",
+      "name": "Equal Weight",
+      "competitor_type": "deterministic",
+      "scope": "multi_asset",
+      "season_rank": 2,
+      "season_return": -0.0072,
+      "max_drawdown": -0.0146,
+      "data_as_of": "2026-12-06",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-equal-weight-rebalance.svg"
+    },
+    {
+      "id": "portfolio--inverse_volatility_allocation",
+      "name": "Inverse Volatility",
+      "competitor_type": "deterministic",
+      "scope": "multi_asset",
+      "season_rank": 1,
+      "season_return": -0.0059,
+      "max_drawdown": -0.0129,
+      "data_as_of": "2026-12-06",
+      "equity_curve": "/generated/tradesimr/releases/arena-fixture/equity-curves/portfolio-inverse-volatility-allocation.svg"
+    }
+  ]
+}

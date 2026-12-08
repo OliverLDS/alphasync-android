@@ -92,6 +92,34 @@ class StrategyLibraryUiTest {
         assertSelectionMetrics()
     }
 
+    @Test
+    fun arenaShowsPublishedStandingsAndOpensTheCompetitorChart() {
+        val bundled = AssetSource { path ->
+            readBundledAsset(path) { name -> checkNotNull(javaClass.getResourceAsStream("/$name")) }
+        }
+        val library = StrategyLibraryRepository(
+            published = AssetSource { error("Expected the bundled snapshot") },
+            snapshot = bundled,
+            fixtureOnly = true,
+        )
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled)) } }
+        compose.onNodeWithText("Arena").performClick()
+        awaitText("Inverse Volatility")
+        compose.onNodeWithText("Multi-asset Arena").assertIsDisplayed()
+        compose.onNodeWithText("Season 1 · Paper simulation").assertIsDisplayed()
+        compose.onNode(hasClickAction() and hasText("#1") and hasText("Inverse Volatility")).performClick()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithContentDescription("Inverse Volatility equity curve")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Expand chart").performClick()
+        compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
+        compose.onNodeWithText("‹  Multi-asset Arena").performClick()
+        compose.onNodeWithText("Inverse Volatility").assertIsDisplayed()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Strategy Library").assertIsDisplayed()
+    }
+
     private fun assertSelectionMetrics() {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Observations"))
         compose.onNodeWithText("Completed selection seasons · 2023, 2024, 2025").assertExists()

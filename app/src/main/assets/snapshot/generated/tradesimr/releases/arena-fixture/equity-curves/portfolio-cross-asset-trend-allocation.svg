@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' class='svglite' width='648.00pt' height='378.00pt' viewBox='0 0 648.00 378.00'>
+<defs>
+  <style type='text/css'><![CDATA[
+    .svglite line, .svglite polyline, .svglite polygon, .svglite path, .svglite rect, .svglite circle {
+      fill: none;
+      stroke: #000000;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-miterlimit: 10.00;
+    }
+    .svglite text {
+      white-space: pre;
+    }
+  ]]></style>
+</defs>
+<rect width='100%' height='100%' style='stroke: none; fill: #FFFFFF;'/>
+<defs>
+  <clipPath id='cpMC4wMHw2NDguMDB8MC4wMHwzNzguMDA='>
+    <rect x='0.00' y='0.00' width='648.00' height='378.00' />
+  </clipPath>
+</defs>
+<g clip-path='url(#cpMC4wMHw2NDguMDB8MC4wMHwzNzguMDA=)'>
+<rect x='0.00' y='0.00' width='648.00' height='378.00' style='stroke-width: 1.07; stroke: none; fill: #F6F1E7;' />
+</g>
+<defs>
+  <clipPath id='cpNDEuNTV8NjMwLjA3fDU1LjYyfDMxNS4yNA=='>
+    <rect x='41.55' y='55.62' width='588.52' height='259.62' />
+  </clipPath>
+</defs>
+<g clip-path='url(#cpNDEuNTV8NjMwLjA3fDU1LjYyfDMxNS4yNA==)'>
+<rect x='41.55' y='55.62' width='588.52' height='259.62' style='stroke-width: 1.07; stroke: none; fill: #F6F1E7;' />
+<polyline points='41.55,246.49 630.07,246.49 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='41.55,166.85 630.07,166.85 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='41.55,87.21 630.07,87.21 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='66.44,315.24 66.44,55.62 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='233.64,315.24 233.64,55.62 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='406.40,315.24 406.40,55.62 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='573.59,315.24 573.59,55.62 ' style='stroke-width: 0.75; stroke: #D6CCBC; stroke-linecap: butt;' />
+<polyline points='68.30,87.21 73.88,87.21 79.45,85.87 85.02,86.94 90.59,86.94 96.17,86.94 101.74,86.94 107.31,88.46 112.89,89.74 118.46,91.38 124.03,89.06 129.61,89.06 135.18,89.06 140.75,90.28 146.33,91.54 151.90,92.73 157.47,89.67 163.04,89.99 168.62,89.99 174.19,89.99 179.76,85.76 185.34,85.80 190.91,87.80 196.48,88.02 202.06,86.53 207.63,86.53 213.20,86.53 218.77,88.59 224.35,89.09 229.92,89.66 235.49,89.17 241.07,87.14 246.64,87.14 252.21,87.14 257.79,85.28 263.36,94.47 268.93,95.24 274.51,96.59 280.08,94.69 285.65,94.69 291.22,94.69 296.80,94.88 302.37,94.92 307.94,98.37 313.52,97.47 319.09,100.98 324.66,100.98 330.24,100.98 335.81,99.65 341.38,98.60 346.96,96.94 352.53,100.69 358.10,102.32 363.67,102.32 369.25,102.32 374.82,100.11 380.39,98.35 385.97,97.26 391.54,98.47 397.11,104.07 402.69,104.07 408.26,104.07 413.83,105.56 419.41,104.63 424.98,99.52 430.55,137.75 436.12,136.84 441.70,136.84 447.27,136.84 452.84,129.92 458.42,131.02 463.99,127.09 469.56,128.16 475.14,129.25 480.71,129.25 486.28,129.25 491.86,134.98 497.43,137.97 503.00,138.86 508.57,144.55 514.15,154.91 519.72,154.91 525.29,154.91 530.87,142.00 536.44,143.40 542.01,144.22 547.59,144.22 553.16,139.61 558.73,139.61 564.31,139.61 569.88,137.78 575.45,135.34 581.02,135.42 586.60,135.29 592.17,139.70 597.74,265.75 603.32,265.75 ' style='stroke-width: 1.92; stroke: #AA3A2A; stroke-linecap: butt;' />
+<polyline points='68.30,87.21 73.88,85.11 79.45,75.32 85.02,76.80 90.59,76.61 96.17,76.03 101.74,77.50 107.31,77.64 112.89,75.83 118.46,78.35 124.03,77.36 129.61,77.24 135.18,77.85 140.75,79.97 146.33,80.56 151.90,85.35 157.47,79.58 163.04,74.87 168.62,74.44 174.19,74.65 179.76,67.42 185.34,70.29 190.91,76.64 196.48,76.25 202.06,78.04 207.63,77.56 213.20,77.62 218.77,84.71 224.35,88.93 229.92,89.85 235.49,85.52 241.07,86.77 246.64,86.43 252.21,84.18 257.79,86.06 263.36,84.26 268.93,91.80 274.51,91.95 280.08,87.02 285.65,86.55 291.22,85.63 296.80,87.93 302.37,84.97 307.94,90.93 313.52,84.32 319.09,84.89 324.66,85.05 330.24,84.39 335.81,85.58 341.38,83.58 346.96,81.17 352.53,87.27 358.10,83.87 363.67,84.23 369.25,85.21 374.82,86.23 380.39,84.10 385.97,80.62 391.54,85.94 397.11,93.22 402.69,92.91 408.26,91.87 413.83,102.36 419.41,101.23 424.98,99.11 430.55,111.69 436.12,110.46 441.70,110.46 447.27,111.95 452.84,108.99 458.42,116.44 463.99,113.87 469.56,120.76 475.14,126.48 480.71,131.77 486.28,130.26 491.86,140.81 497.43,142.78 503.00,151.06 508.57,156.27 514.15,168.89 519.72,167.22 525.29,165.85 530.87,157.01 536.44,162.35 542.01,157.08 547.59,156.86 553.16,154.45 558.73,155.15 564.31,154.33 569.88,152.61 575.45,149.64 581.02,148.96 586.60,157.85 592.17,170.51 597.74,173.52 603.32,172.74 ' style='stroke-width: 1.92; stroke: #736B5E; stroke-linecap: butt;' />
+<line x1='79.00' y1='285.59' x2='97.73' y2='285.59' style='stroke-width: 2.50; stroke: #AA3A2A;' />
+<line x1='79.00' y1='297.49' x2='97.73' y2='297.49' style='stroke-width: 2.50; stroke: #736B5E;' />
+<text x='103.08' y='288.22' style='font-size: 7.34px;fill: #736B5E; font-family: "Arial";' textLength='360.84px' lengthAdjust='spacingAndGlyphs'>Evaluated 1 | total_ret: -22.42%; ann_ret: -61.93%; max_dd: 22.61%; vol: 37.82%; Sharpe: -1.64; Sortino: -1.66</text>
+<text x='103.08' y='300.12' style='font-size: 7.34px;fill: #736B5E; font-family: "Arial";' textLength='344.94px' lengthAdjust='spacingAndGlyphs'>Benchmark | total_ret: -10.74%; ann_ret: -35.1%; max_dd: 13%; vol: 11.13%; Sharpe: -3.15; Sortino: -4.18</text>
+<text x='605.03' y='268.91' style='font-size: 8.82px;fill: #AA3A2A; font-family: "Arial";' textLength='17.16px' lengthAdjust='spacingAndGlyphs'>0.78</text>
+<text x='605.03' y='175.91' style='font-size: 8.82px;fill: #736B5E; font-family: "Arial";' textLength='17.16px' lengthAdjust='spacingAndGlyphs'>0.89</text>
+</g>
+<g clip-path='url(#cpMC4wMHw2NDguMDB8MC4wMHwzNzguMDA=)'>
+<text x='36.62' y='249.72' text-anchor='end' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='17.51px' lengthAdjust='spacingAndGlyphs'>0.80</text>
+<text x='36.62' y='170.08' text-anchor='end' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='17.51px' lengthAdjust='spacingAndGlyphs'>0.90</text>
+<text x='36.62' y='90.44' text-anchor='end' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='17.51px' lengthAdjust='spacingAndGlyphs'>1.00</text>
+<text x='66.44' y='326.63' text-anchor='middle' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='16.01px' lengthAdjust='spacingAndGlyphs'>Sep</text>
+<text x='233.64' y='326.63' text-anchor='middle' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='14.00px' lengthAdjust='spacingAndGlyphs'>Oct</text>
+<text x='406.40' y='326.63' text-anchor='middle' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='16.01px' lengthAdjust='spacingAndGlyphs'>Nov</text>
+<text x='573.59' y='326.63' text-anchor='middle' style='font-size: 9.00px;fill: #27231F; font-family: "Arial";' textLength='16.01px' lengthAdjust='spacingAndGlyphs'>Dec</text>
+<text x='41.55' y='47.92' style='font-size: 10.00px;fill: #736B5E; font-family: "Arial";' textLength='113.67px' lengthAdjust='spacingAndGlyphs'>2026-09-01 ~ 2026-12-06</text>
+<text x='41.55' y='17.05' style='font-size: 14.00px; font-weight: bold;fill: #27231F; font-family: "Arial";' textLength='537.33px' lengthAdjust='spacingAndGlyphs'>Evaluated 1 (burnt red): Multi-asset portfolio | Cross-Asset Trend - Live Season 1</text>
+<text x='41.55' y='32.17' style='font-size: 14.00px; font-weight: bold;fill: #27231F; font-family: "Arial";' textLength='588.67px' lengthAdjust='spacingAndGlyphs'>Benchmark (warm taupe gray): Multi-asset portfolio | Passive Equal-Dollar Buy-and-Hold</text>
+<text x='41.55' y='351.97' style='font-size: 8.00px;fill: #736B5E; font-family: "Arial";' textLength='241.99px' lengthAdjust='spacingAndGlyphs'>Paper portfolio equity, executed by Tradesimr. Educational use only.</text>
+<text x='41.55' y='360.61' style='font-size: 8.00px;fill: #736B5E; font-family: "Arial";' textLength='357.65px' lengthAdjust='spacingAndGlyphs'>Footnote: starting equity is normalized to 1, so the line shows how portfolio equity changes over time.</text>
+<text x='41.55' y='369.25' style='font-size: 8.00px;fill: #736B5E; font-family: "Arial";' textLength='93.07px' lengthAdjust='spacingAndGlyphs'>Compiled by: @VoxMacro</text>
+</g>
+</svg>

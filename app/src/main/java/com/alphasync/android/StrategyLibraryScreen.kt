@@ -2,13 +2,11 @@ package com.alphasync.android
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,8 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -56,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
-private sealed interface LoadState<out T> {
+internal sealed interface LoadState<out T> {
     data object Loading : LoadState<Nothing>
     data object Failed : LoadState<Nothing>
     data class Ready<T>(val value: T) : LoadState<T>
@@ -398,29 +394,20 @@ private fun Chart(
                 } else null
                 EquityPlot(content.initial.series, entry.name, loadFull)
             }
-            is ChartContent.Svg -> {
-                val bitmap = content.bitmap
-                Image(
-                    bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                    contentDescription = "${entry.name} equity curve",
-                    modifier = Modifier.fillMaxWidth()
-                        .aspectRatio(bitmap.width.toFloat() / bitmap.height)
-                        .clip(MaterialTheme.shapes.medium),
-                )
-            }
+            is ChartContent.Svg -> PublishedSvgImage(content.bitmap, entry.name)
         }
     }
 }
 
 @Composable
-private fun LoadingIndicator(label: String) {
+internal fun LoadingIndicator(label: String) {
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.semantics { contentDescription = label })
     }
 }
 
 @Composable
-private fun RetryMessage(message: String, onRetry: () -> Unit) {
+internal fun RetryMessage(message: String, onRetry: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -438,5 +425,5 @@ private fun sourceLabel(library: StrategyLibrary): String {
 private fun number(value: Double): String =
     NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(value)
 
-private fun percent(value: Double): String =
+internal fun percent(value: Double): String =
     NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }.format(value)

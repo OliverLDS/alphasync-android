@@ -16,6 +16,10 @@ gradle --no-daemon -PfixtureOnly=true :app:testDebugUnitTest :app:assembleDebug
 
 The data date on the list describes the library’s snapshot. Strategy detail reports the last date in the chart separately from the completed seasons used for selection metrics.
 
+## Multi-asset Arena
+
+Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season SVGs from the December 6, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses bundled data while a stable public discovery endpoint is pending.
+
 ## Published data and Daily discovery
 
 The 4H tab fetches [the stable 4H library JSON](https://alphasync.pages.dev/generated/strategy-library/crypto-perpetual-4h/strategy-library-4h.json) directly. It uses `entries[].aggregate`. The Daily tab uses `entries[].selection` from the release-specific library JSON. Both use the corresponding `equity_curve` reference and `ranking.highlighted_entry_ids`.

@@ -149,7 +149,7 @@ internal fun EquityPlot(
 }
 
 @Composable
-private fun FullscreenButton(expanded: Boolean, onClick: () -> Unit) {
+internal fun FullscreenButton(expanded: Boolean, onClick: () -> Unit) {
     val label = if (expanded) "Exit fullscreen" else "Expand chart"
     val color = MaterialTheme.colorScheme.primary
     IconButton(

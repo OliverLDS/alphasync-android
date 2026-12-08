@@ -1,0 +1,91 @@
+package com.alphasync.android
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+internal const val ARENA_FIXTURE_PATH = "/arena/multi-asset.json"
+
+internal data class ArenaSnapshot(
+    val seasonId: String,
+    val startedOn: String,
+    val dataAsOf: String,
+    val competitors: List<ArenaCompetitor>,
+)
+
+internal data class ArenaCompetitor(
+    val id: String,
+    val name: String,
+    val type: String,
+    val seasonRank: Int?,
+    val seasonReturn: Double?,
+    val maxDrawdown: Double?,
+    val dataAsOf: String,
+    val chartPath: String?,
+) {
+    val typeLabel: String
+        get() = when (type) {
+            "deterministic" -> "Rule-based"
+            "llm" -> "LLM"
+            else -> type
+        }
+}
+
+internal class ArenaRepository(private val bundled: AssetSource) {
+    fun load(): ArenaSnapshot = parseArena(bundled.read(ARENA_FIXTURE_PATH).decodeToString())
+
+    fun readChart(path: String): ByteArray = bundled.read(path)
+}
+
+internal fun parseArena(json: String): ArenaSnapshot {
+    val root = JSONObject(json)
+    val releaseId = root.getString("release_id")
+    if (root.getString("schema_version") != "1.0-alphasync.6" ||
+        root.getString("status") != "active" || !releaseId.matches(Regex("[A-Za-z0-9-]+"))
+    ) throw JSONException("Unsupported Arena release")
+
+    val surface = root.getJSONArray("arena_surfaces").objects().find {
+        it.optString("id") == "multi-asset" && it.optString("scope") == "multi_asset"
+    } ?: throw JSONException("Missing multi-asset Arena")
+    val ids = surface.getJSONArray("competitor_ids").ids()
+    val seasonOrder = surface.getJSONObject("ranking").getJSONObject("leaderboards").getJSONArray("season").ids()
+    if (ids.toSet().size != ids.size || seasonOrder.toSet().size != seasonOrder.size ||
+        !ids.containsAll(seasonOrder)
+    ) throw JSONException("Invalid Arena standings")
+
+    val chartPattern = Regex("/generated/tradesimr/releases/$releaseId/equity-curves/[A-Za-z0-9-]+\\.svg")
+    val rows = root.getJSONArray("competitors").objects().filter { it.optString("id") in ids }
+    if (rows.size != ids.size) throw JSONException("Missing or duplicate Arena competitors")
+    val entries = rows.map { row ->
+        val chartPath = row.opt("equity_curve") as? String
+        if (row.getString("scope") != "multi_asset" || (chartPath != null && !chartPattern.matches(chartPath))) {
+            throw JSONException("Invalid Arena competitor or chart path")
+        }
+        ArenaCompetitor(
+            id = row.getString("id"),
+            name = row.getString("name"),
+            type = row.getString("competitor_type"),
+            seasonRank = (row.opt("season_rank") as? Number)?.toInt(),
+            seasonReturn = row.finiteNumber("season_return"),
+            maxDrawdown = row.finiteNumber("max_drawdown"),
+            dataAsOf = row.getString("data_as_of"),
+            chartPath = chartPath,
+        )
+    }.associateBy { it.id }
+
+    val season = root.getJSONObject("season")
+    val orderedIds = seasonOrder + ids.filterNot { it in seasonOrder }
+    return ArenaSnapshot(
+        seasonId = season.getString("id"),
+        startedOn = season.getString("started_at").substringBefore('T'),
+        dataAsOf = root.getString("data_as_of"),
+        competitors = orderedIds.map { entries[it] ?: throw JSONException("Missing Arena competitor") },
+    )
+}
+
+private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+
+private fun JSONArray.ids() = (0 until length()).map { getString(it) }
+
+private fun JSONObject.finiteNumber(key: String): Double? =
+    (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }

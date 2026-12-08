@@ -1,0 +1,48 @@
+package com.alphasync.android
+
+import org.json.JSONException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ArenaRepositoryTest {
+    private val assets = AssetSource { path ->
+        readBundledAsset(path) { name -> checkNotNull(javaClass.getResourceAsStream("/$name")) }
+    }
+
+    @Test
+    fun usesPublishedMultiAssetOrderAndMetricsAndResolvesEveryChart() {
+        val repository = ArenaRepository(assets)
+        val arena = repository.load()
+
+        assertEquals("season-1", arena.seasonId)
+        assertEquals("2026-09-01", arena.startedOn)
+        assertEquals("2026-12-06", arena.dataAsOf)
+        assertEquals(
+            listOf(
+                "portfolio--inverse_volatility_allocation",
+                "portfolio--equal_weight_rebalance",
+                "chatgpt-project--risk-aware",
+                "chatgpt-project--macro-balanced",
+                "portfolio--cross_asset_trend_allocation",
+            ),
+            arena.competitors.map { it.id },
+        )
+        val leader = arena.competitors.first()
+        assertEquals(1, leader.seasonRank)
+        assertEquals(-0.0059, checkNotNull(leader.seasonReturn), 0.0)
+        assertEquals(-0.0129, checkNotNull(leader.maxDrawdown), 0.0)
+        for (competitor in arena.competitors) {
+            val svg = repository.readChart(checkNotNull(competitor.chartPath))
+            assertTrue(svg.decodeToString().contains("<svg"))
+        }
+    }
+
+    @Test
+    fun rejectsChartLinksToADifferentRelease() {
+        val payload = assets.read(ARENA_FIXTURE_PATH).decodeToString()
+            .replace("/releases/arena-fixture/equity-curves/", "/releases/different/equity-curves/")
+        assertThrows(JSONException::class.java) { parseArena(payload) }
+    }
+}

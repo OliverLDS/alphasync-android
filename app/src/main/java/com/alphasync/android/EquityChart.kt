@@ -2,9 +2,29 @@ package com.alphasync.android
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import com.caverock.androidsvg.SVG
 import java.io.IOException
 import kotlin.math.roundToInt
+
+@Composable
+internal fun PublishedSvgImage(bitmap: Bitmap, name: String) {
+    Image(
+        bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+        contentDescription = "$name equity curve",
+        modifier = Modifier.fillMaxWidth()
+            .aspectRatio(bitmap.width.toFloat() / bitmap.height)
+            .clip(MaterialTheme.shapes.medium),
+    )
+}
 
 internal fun renderEquityChart(bytes: ByteArray): Bitmap {
     SVG.setInternalEntitiesEnabled(false)

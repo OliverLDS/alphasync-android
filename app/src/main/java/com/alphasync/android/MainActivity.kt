@@ -17,16 +17,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val bundled = AssetSource { path -> readBundledAsset(path, assets::open) }
         val repository = StrategyLibraryRepository(
             published = AssetSource(::readPublishedAsset),
-            snapshot = AssetSource { path -> readBundledAsset(path, assets::open) },
+            snapshot = bundled,
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
             chartCacheDirectory = File(cacheDir, "equity-points-v1"),
             chartTiming = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
         )
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
-                StrategyLibraryApp(repository)
+                AlphaSyncApp(repository, ArenaRepository(bundled))
             }
         }
     }
