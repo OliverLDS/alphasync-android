@@ -18,7 +18,7 @@ The data date on the list describes the library’s snapshot. Strategy detail re
 
 ## Multi-asset Arena
 
-Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season SVGs from the December 6, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses bundled data while a stable public discovery endpoint is pending.
+Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season SVGs from the December 6, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena uses bundled data while a stable public discovery endpoint is pending.
 
 ## Published data and Daily discovery
 

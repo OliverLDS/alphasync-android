@@ -13,17 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +54,7 @@ internal sealed interface LoadState<out T> {
     data class Ready<T>(val value: T) : LoadState<T>
 }
 
-private sealed interface ChartContent {
+internal sealed interface ChartContent {
     data class Points(val initial: InitialEquitySeries) : ChartContent
     data class Svg(val bitmap: Bitmap) : ChartContent
 }
@@ -124,18 +120,7 @@ private fun StrategyList(
     var query by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     Column(modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Text(
-                "AlphaSync",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                "Strategy Library",
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+        ResearchHeading("Strategy Library") {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 LibraryTab.entries.forEachIndexed { index, option ->
                     SegmentedButton(
@@ -216,37 +201,17 @@ private fun PublishedSignal(entry: StrategyEntry) {
 
 @Composable
 private fun StrategyCard(entry: StrategyEntry, onOpen: () -> Unit) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), colors = colors) {
-        StrategyCardContent(entry)
-    }
-}
-
-@Composable
-private fun StrategyCardContent(entry: StrategyEntry) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        entry.highlightRank?.let { rank ->
-            Text(
-                "Highlighted · #$rank",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-        Text(entry.name, style = MaterialTheme.typography.titleMedium)
-        Text(
-            listOfNotNull(entry.instrument, entry.family?.replace('_', ' ')).joinToString(" · "),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        val status = listOfNotNull(
+    ResearchEntryCard(
+        title = entry.name,
+        badge = entry.highlightRank?.let { "Highlighted · #$it" },
+        subtitle = listOfNotNull(entry.instrument, entry.family?.replace('_', ' ')).joinToString(" · "),
+        summary = listOfNotNull(
             entry.signalLabel,
             entry.selection?.sharpe?.let { "Sharpe ${number(it)}" },
-            if (entry.chartPath == null) null else "View evidence →",
-        )
-        if (status.isNotEmpty()) {
-            Text(status.joinToString(" · "), style = MaterialTheme.typography.labelLarge)
-        }
-    }
+            "View evidence →".takeIf { entry.chartPath != null },
+        ).joinToString(" · "),
+        onOpen = onOpen,
+    )
 }
 
 @Composable
@@ -327,20 +292,7 @@ private fun MetricTable(metrics: SelectionMetrics) {
         "Annualized volatility" to metrics.annualizedVolatility?.let(::percent),
         "Observations" to metrics.observations?.let { NumberFormat.getIntegerInstance().format(it) },
     )
-    Surface(shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(horizontal = 14.dp)) {
-            values.forEachIndexed { index, (label, value) ->
-                if (index > 0) HorizontalDivider()
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 11.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(value ?: "Unavailable", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
+    ResearchMetricTable(values)
 }
 
 @Composable

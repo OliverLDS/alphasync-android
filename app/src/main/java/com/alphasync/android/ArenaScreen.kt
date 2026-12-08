@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -73,18 +72,18 @@ internal fun ArenaScreen(repository: ArenaRepository) {
         ArenaDetail(snapshot, competitor, repository) { selectedId = null }
     } else {
         Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    "Multi-asset Arena",
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                if (snapshot != null) {
+            ResearchHeading("Multi-asset Arena")
+            if (snapshot != null) {
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text("${seasonLabel(snapshot)} · Paper simulation", style = MaterialTheme.typography.bodyMedium)
-                    Text("Bundled snapshot · Data through ${snapshot.dataAsOf}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Bundled snapshot · Data through ${snapshot.dataAsOf}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             when (state) {
@@ -99,44 +98,20 @@ internal fun ArenaScreen(repository: ArenaRepository) {
                         item { Text("No competitors are published for this season") }
                     }
                     items(state.value.competitors, key = { it.id }) { row ->
-                        Card(
-                            onClick = { selectedId = row.id },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        ) {
-                            CompetitorSummary(row, Modifier.padding(16.dp))
-                        }
+                        ResearchEntryCard(
+                            title = row.name,
+                            badge = row.seasonRank?.let { "Season rank · #$it" } ?: "Unranked",
+                            subtitle = row.typeLabel,
+                            summary = listOfNotNull(
+                                row.seasonReturn?.let { "Season return ${percent(it)}" },
+                                row.maxDrawdown?.let { "Drawdown ${percent(it)}" },
+                            ).joinToString(" · "),
+                            onOpen = { selectedId = row.id },
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CompetitorSummary(competitor: ArenaCompetitor, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                competitor.seasonRank?.let { "#$it" } ?: "Unranked",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Text(competitor.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        }
-        Text(competitor.typeLabel, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ArenaMetric("Season return", competitor.seasonReturn, Modifier.weight(1f))
-            ArenaMetric("Maximum drawdown", competitor.maxDrawdown, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun ArenaMetric(label: String, value: Double?, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Text(value?.let(::percent) ?: "Unavailable", style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -153,22 +128,24 @@ private fun ArenaDetail(
         }
         LazyColumn(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "${seasonLabel(snapshot)} · Paper simulation",
+                        listOfNotNull(seasonLabel(snapshot), competitor.seasonRank?.let { "Rank #$it" }).joinToString(" · "),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
-                        "Season started ${snapshot.startedOn} · Data through ${competitor.dataAsOf}",
-                        style = MaterialTheme.typography.bodySmall,
+                        competitor.name,
+                        Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Surface(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                        CompetitorSummary(competitor, Modifier.padding(16.dp))
-                    }
+                    Text(competitor.typeLabel, style = MaterialTheme.typography.titleMedium)
+                    Text("Paper simulation · Season started ${snapshot.startedOn}", style = MaterialTheme.typography.bodySmall)
+                    Text("Bundled snapshot · Data through ${competitor.dataAsOf}", style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
@@ -181,21 +158,42 @@ private fun ArenaDetail(
                 if (path == null) {
                     Text("No equity curve is published for this competitor")
                 } else {
-                    ArenaChart(path, competitor.name, repository)
+                    ArenaChart(path, competitor, repository)
                 }
+            }
+            item {
+                Text("Season metrics", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                ResearchMetricTable(
+                    listOf(
+                        "Season return" to competitor.seasonReturn?.let(::percent),
+                        "Maximum drawdown" to competitor.maxDrawdown?.let(::percent),
+                    ),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ArenaChart(path: String, name: String, repository: ArenaRepository) {
+private fun ArenaChart(path: String, competitor: ArenaCompetitor, repository: ArenaRepository) {
     var attempt by remember(path) { mutableIntStateOf(0) }
-    val state = key(path, attempt) {
-        val loaded by produceState<LoadState<Bitmap>>(LoadState.Loading, repository) {
-            value = try {
+    val state = key(path, competitor.pointsPath, attempt) {
+        val loaded by produceState<LoadState<ChartContent>>(LoadState.Loading, repository) {
+            val points = competitor.pointsPath?.let { pointsPath ->
+                try {
+                    val bytes = withContext(Dispatchers.IO) { repository.readChart(pointsPath) }
+                    withContext(Dispatchers.Default) { parseEquitySeries(bytes, competitor.id, "1d") }
+                } catch (_: IOException) {
+                    null
+                } catch (_: JSONException) {
+                    null
+                }
+            }
+            value = if (points != null) {
+                LoadState.Ready(ChartContent.Points(InitialEquitySeries(points, isOverview = false)))
+            } else try {
                 val svg = withContext(Dispatchers.IO) { repository.readChart(path) }
-                LoadState.Ready(withContext(Dispatchers.Default) { renderEquityChart(svg) })
+                LoadState.Ready(ChartContent.Svg(withContext(Dispatchers.Default) { renderEquityChart(svg) }))
             } catch (_: IOException) {
                 LoadState.Failed
             } catch (_: SVGParseException) {
@@ -207,7 +205,10 @@ private fun ArenaChart(path: String, name: String, repository: ArenaRepository) 
     when (state) {
         LoadState.Loading -> LoadingIndicator("Loading Arena equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
-        is LoadState.Ready -> ArenaSvgViewer(state.value, name)
+        is LoadState.Ready -> when (val chart = state.value) {
+            is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name)
+            is ChartContent.Svg -> ArenaSvgViewer(chart.bitmap, competitor.name)
+        }
     }
 }
 
@@ -215,7 +216,7 @@ private fun ArenaChart(path: String, name: String, repository: ArenaRepository) 
 private fun ArenaSvgViewer(bitmap: Bitmap, name: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Published season chart", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text("Published SVG chart", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         FullscreenButton(expanded = false) { expanded = true }
     }
     PublishedSvgImage(bitmap, name)

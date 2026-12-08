@@ -19,10 +19,10 @@ internal data class EquityLine(val role: String, val label: String, val points: 
 
 internal data class EquityPoint(val time: Long, val value: Double?)
 
-internal fun parseEquitySeries(bytes: ByteArray, entryId: String, tab: LibraryTab): EquitySeries {
+internal fun parseEquitySeries(bytes: ByteArray, entryId: String, timeframe: String): EquitySeries {
     val root = JSONObject(bytes.decodeToString())
     if (root.getString("schema_version") != "1.0" || root.getString("entry_id") != entryId ||
-        root.getString("timeframe") != tab.timeframe || root.getString("scale") != "equity" ||
+        root.getString("timeframe") != timeframe || root.getString("scale") != "equity" ||
         root.getJSONObject("normalization").getDouble("initial_equity") != 1.0
     ) throw JSONException("Unexpected equity curve contract")
 

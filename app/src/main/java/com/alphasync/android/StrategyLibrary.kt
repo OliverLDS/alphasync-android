@@ -150,7 +150,7 @@ class StrategyLibraryRepository(
         source: String,
     ): EquitySeries = withContext(Dispatchers.Default) {
         val started = System.nanoTime()
-        val series = parseEquitySeries(bytes, entry.id, tab)
+        val series = parseEquitySeries(bytes, entry.id, tab.timeframe)
         chartTiming("source=$source parse_ms=${(System.nanoTime() - started) / 1_000_000}")
         series
     }

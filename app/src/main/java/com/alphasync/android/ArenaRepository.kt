@@ -22,6 +22,7 @@ internal data class ArenaCompetitor(
     val maxDrawdown: Double?,
     val dataAsOf: String,
     val chartPath: String?,
+    val pointsPath: String?,
 ) {
     val typeLabel: String
         get() = when (type) {
@@ -53,13 +54,19 @@ internal fun parseArena(json: String): ArenaSnapshot {
         !ids.containsAll(seasonOrder)
     ) throw JSONException("Invalid Arena standings")
 
-    val chartPattern = Regex("/generated/tradesimr/releases/$releaseId/equity-curves/[A-Za-z0-9-]+\\.svg")
+    val releaseRoot = "/generated/tradesimr/releases/$releaseId"
+    val chartPattern = Regex("$releaseRoot/equity-curves/[A-Za-z0-9-]+\\.svg")
     val rows = root.getJSONArray("competitors").objects().filter { it.optString("id") in ids }
     if (rows.size != ids.size) throw JSONException("Missing or duplicate Arena competitors")
     val entries = rows.map { row ->
         val chartPath = row.opt("equity_curve") as? String
         if (row.getString("scope") != "multi_asset" || (chartPath != null && !chartPattern.matches(chartPath))) {
             throw JSONException("Invalid Arena competitor or chart path")
+        }
+        val slug = chartPath?.substringAfterLast('/')?.removeSuffix(".svg")
+        val pointsPath = if (slug == null) null else {
+            (row.opt("equity_curve_points") as? String)
+                ?.takeIf { it == "$releaseRoot/curve-points/v1/$slug.json" }
         }
         ArenaCompetitor(
             id = row.getString("id"),
@@ -70,6 +77,7 @@ internal fun parseArena(json: String): ArenaSnapshot {
             maxDrawdown = row.finiteNumber("max_drawdown"),
             dataAsOf = row.getString("data_as_of"),
             chartPath = chartPath,
+            pointsPath = pointsPath,
         )
     }.associateBy { it.id }
 

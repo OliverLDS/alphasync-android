@@ -28,13 +28,13 @@ class EquitySeriesTest {
             assertEquals(3, highlighted.size)
             for (entry in highlighted) {
                 val points = repository.loadChart(checkNotNull(entry.pointsPath), library.isSnapshot)
-                val curve = parseEquitySeries(points, entry.id, tab)
+                val curve = parseEquitySeries(points, entry.id, tab.timeframe)
                 val initial = checkNotNull(repository.loadInitialEquitySeries(entry, tab, library.isSnapshot))
                 assertEquals(tab == LibraryTab.FOUR_HOUR, initial.isOverview)
                 assertEquals("evaluated_1", curve.lines.first().role)
                 assertTrue(curve.lines.first().points.size > 2_000)
                 assertTrue(curve.high > curve.low)
-                assertThrows(JSONException::class.java) { parseEquitySeries(points, "wrong-entry", tab) }
+                assertThrows(JSONException::class.java) { parseEquitySeries(points, "wrong-entry", tab.timeframe) }
             }
         }
     }
@@ -59,7 +59,7 @@ class EquitySeriesTest {
               ]
             }
         """.trimIndent().encodeToByteArray()
-        val curve = parseEquitySeries(payload, "sample", LibraryTab.FOUR_HOUR)
+        val curve = parseEquitySeries(payload, "sample", LibraryTab.FOUR_HOUR.timeframe)
         assertEquals(listOf(3, 2), curve.lines.map { it.points.size })
         assertNull(curve.lines.first().points[1].value)
     }
