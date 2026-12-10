@@ -1,8 +1,6 @@
 name: Android published beta smoke
 
 'on':
-  push:
-    branches: [android-published-smoke]
   workflow_dispatch:
 
 permissions:

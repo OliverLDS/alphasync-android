@@ -30,6 +30,8 @@ Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the sam
 
 ### Physical-phone checklist
 
+Before publishing `0.6.0-beta.2`, Oliver reported that the in-place update, 4H offline reopening, bookmark persistence, and live Arena checks passed on his phone. Steps 1–3 are for future releases or other devices. First-draw timing for the current beta is still pending.
+
 1. From [Download for Android](https://alphasync.pages.dev/android/), install the current beta over the previous signed beta. Confirm Android offers **Update** and **Settings → Apps → AlphaSync** shows `0.6.0-beta.2`. Install on a fresh device separately if available.
 2. Online, open **Daily** and **4H** once each. Choose a highlighted chart you have not opened on this installation. Check that the native curve and published date appear. Open a 4H chart fullscreen to exercise full points. Check **Arena** for a published date and **Research** for the Inflation and Labor brief.
 3. Reopen the same Daily and 4H charts immediately. Enable airplane mode, restart the app, and reopen those charts. The last published catalogs and visited curves should still appear with their original dates. If the curve changes to an SVG or fails to open, record that with the entry name.
