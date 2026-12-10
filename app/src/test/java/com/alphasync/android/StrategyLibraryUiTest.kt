@@ -1,9 +1,15 @@
 package com.alphasync.android
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,9 +21,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import java.util.concurrent.ConcurrentLinkedQueue
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import java.io.IOException
 import org.junit.Rule
@@ -133,6 +141,31 @@ class StrategyLibraryUiTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun bottomNavigationKeepsAllLabelsReadableWithLargerText() {
+        val bundled = AssetSource(::readFixture)
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) }
+            }
+        }
+
+        compose.onNodeWithText("Library").assertIsSelected()
+        for (label in listOf("Library", "Arena", "Research")) {
+            compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(label, 1, layout.lineCount)
+            assertFalse(label, layout.isLineEllipsized(0))
+        }
+    }
+
+    @Test
     fun researchShowsTheBriefFirstAndKeepsTheLegacySvgZoomable() {
         val reads = ConcurrentLinkedQueue<String>()
         val bundled = AssetSource { path ->
@@ -141,11 +174,16 @@ class StrategyLibraryUiTest {
         }
         val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
         val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        val pilot = research.load().entries.first()
+        val summary = checkNotNull(pilot.summary)
         compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
-        compose.onNodeWithText("Research").performClick()
-        awaitText("Inflation and Labor Dashboard")
+        compose.onNodeWithText("Research").performClick().assertIsSelected()
+        awaitText(pilot.title)
         compose.onNodeWithText("Research Library").assertIsDisplayed()
-        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        compose.onAllNodesWithText("Bundled snapshot").assertCountEquals(1)
+        compose.onNode(hasText(pilot.title) and hasText("Coverage", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText(summary).assertDoesNotExist()
+        compose.onNodeWithText(pilot.title).performClick()
         awaitText("Example core inflation")
         compose.onNodeWithText("Shared data through 2026-10-01").assertIsDisplayed()
         compose.onNodeWithText("2026-12-01", substring = true).assertIsDisplayed()
@@ -154,9 +192,17 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         assertFalse(reads.any { "/plots/" in it })
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("View published chart"))
-        compose.onNodeWithText("View published chart").performClick()
+        compose.onNodeWithText(summary).assertDoesNotExist()
+        compose.onNodeWithText("About this chart").performClick()
+        compose.onNodeWithText(summary).assertIsDisplayed()
+        compose.onNodeWithText("About this chart").performClick()
+        compose.onNodeWithText(summary).assertDoesNotExist()
+
+        compose.onNodeWithText("View chart").performClick()
         awaitText("Published SVG chart")
+        compose.onNodeWithText("View brief").performClick()
+        awaitText("Example core inflation")
+        compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithText("‹ Research Library").performClick()
         val legacyTitle = "Federal Reserve Balance-Sheet Mirror Board"
         compose.onNodeWithText(legacyTitle).performClick()

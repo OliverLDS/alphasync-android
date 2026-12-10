@@ -5,7 +5,10 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,15 +28,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.io.IOException
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -64,7 +72,7 @@ internal fun ResearchScreen(repository: ResearchRepository) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ResearchHeading("Research Library")
+        ResearchHeading("Research Library", showBrand = false)
         when (libraryState) {
             LoadState.Loading -> LoadingIndicator("Loading Research Library")
             LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
@@ -76,24 +84,38 @@ internal fun ResearchScreen(repository: ResearchRepository) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (data.isSnapshot) item {
-                        Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
-                        if (!BuildConfig.FIXTURE_ONLY) {
-                            TextButton(onClick = { attempt++ }) { Text("Check for updates") }
-                        }
+                        SnapshotNotice(onRefresh = { attempt++ })
                     }
                     if (data.entries.isEmpty()) item { Text("No research plots available") }
                     items(data.entries, key = { it.id }) { entry ->
                         ResearchEntryCard(
                             title = entry.title,
                             badge = null,
-                            subtitle = entry.dataAsOf?.let { "Shared data through $it" }.orEmpty(),
-                            summary = entry.summary.orEmpty(),
+                            subtitle = entry.dataAsOf?.let { date ->
+                                "Coverage · ${LocalDate.parse(date).format(coverageDateFormat)}"
+                            }.orEmpty(),
                             thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
                             onOpen = { selectedId = entry.id },
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+private val coverageDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SnapshotNotice(onRefresh: () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
+        if (!BuildConfig.FIXTURE_ONLY) {
+            TextButton(onClick = onRefresh) { Text("Check for updates") }
         }
     }
 }
@@ -106,11 +128,14 @@ private fun ResearchThumbnail(repository: ResearchRepository, plot: ResearchPlot
             repository.loadThumbnail(plot, isSnapshot) { BitmapFactory.decodeByteArray(it, 0, it.size) }
         }
     }
-    image?.let { bitmap ->
-        Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.size(64.dp))
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        image?.let { bitmap ->
+            Image(remember(bitmap) { bitmap.asImageBitmap() }, contentDescription = null)
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResearchPlotDetail(
     repository: ResearchRepository,
@@ -124,6 +149,7 @@ private fun ResearchPlotDetail(
     val uriHandler = LocalUriHandler.current
     var webFailed by remember { mutableStateOf(false) }
     var showSvg by rememberSaveable { mutableStateOf(false) }
+    var showSummary by rememberSaveable { mutableStateOf(false) }
     val brief = (state as? ResearchDetail.Brief)?.value
     val date = brief?.dataAsOf ?: plot.dataAsOf
     Column(Modifier.fillMaxSize()) {
@@ -138,14 +164,32 @@ private fun ResearchPlotDetail(
                 Text(plot.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 date?.let { Text("Shared data through $it", style = MaterialTheme.typography.bodySmall) }
                 if (isSnapshot) Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = {
-                    webFailed = try {
-                        uriHandler.openUri(plot.webUrl)
-                        false
-                    } catch (_: IllegalArgumentException) {
-                        true
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (brief != null && plot.svg != null) {
+                        TextButton(onClick = { showSvg = !showSvg }) {
+                            Text(if (showSvg) "View brief" else "View chart")
+                        }
                     }
-                }) { Text("Open on web") }
+                    if (plot.summary != null) {
+                        TextButton(
+                            onClick = { showSummary = !showSummary },
+                            modifier = Modifier.semantics {
+                                stateDescription = if (showSummary) "Expanded" else "Collapsed"
+                            },
+                        ) { Text("About this chart") }
+                    }
+                    TextButton(onClick = {
+                        webFailed = try {
+                            uriHandler.openUri(plot.webUrl)
+                            false
+                        } catch (_: IllegalArgumentException) {
+                            true
+                        }
+                    }) { Text("Open on web") }
+                }
+                if (showSummary) {
+                    plot.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
                 if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
             }
             when (val detail = state) {
@@ -153,15 +197,19 @@ private fun ResearchPlotDetail(
                 ResearchDetail.Website -> item { Text("Published chart unavailable in the app") }
                 is ResearchDetail.Svg -> item { PublishedSvgViewer(detail.value, plot.title, plot.title) }
                 is ResearchDetail.Brief -> {
-                    for (panel in detail.value.panels) {
-                        item {
-                            Text(panel.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    if (showSvg) {
+                        item { ResearchFullChart(repository, plot, isSnapshot) }
+                    } else {
+                        for (panel in detail.value.panels) {
+                            item {
+                                Text(
+                                    panel.title,
+                                    Modifier.semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge,
+                                )
+                            }
+                            items(panel.rows) { row -> ResearchBriefRow(row) }
                         }
-                        items(panel.rows) { row -> ResearchBriefRow(row) }
-                    }
-                    if (plot.svg != null) item {
-                        if (showSvg) ResearchFullChart(repository, plot, isSnapshot)
-                        else TextButton(onClick = { showSvg = true }) { Text("View published chart") }
                     }
                 }
             }

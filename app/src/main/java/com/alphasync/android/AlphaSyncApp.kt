@@ -1,16 +1,17 @@
 package com.alphasync.android
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 
 private enum class Destination(val label: String) {
     LIBRARY("Library"),
@@ -40,15 +49,21 @@ internal fun AlphaSyncApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            Surface {
-                TabRow(selectedTabIndex = destination.ordinal, modifier = Modifier.navigationBarsPadding()) {
-                    for (screen in Destination.entries) {
-                        Tab(
-                            selected = screen == destination,
-                            onClick = { destinationName = screen.name },
-                            text = { Text(screen.label) },
-                        )
-                    }
+            NavigationBar {
+                for (screen in Destination.entries) {
+                    NavigationBarItem(
+                        selected = screen == destination,
+                        onClick = { destinationName = screen.name },
+                        icon = { DestinationIcon(screen) },
+                        label = {
+                            Text(
+                                screen.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
                 }
             }
         },
@@ -61,6 +76,58 @@ internal fun AlphaSyncApp(
                     Destination.RESEARCH -> ResearchScreen(research)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DestinationIcon(destination: Destination) {
+    val color = LocalContentColor.current
+    val shape = when (destination) {
+        Destination.LIBRARY -> Path().apply {
+            moveTo(12f, 6f)
+            cubicTo(9f, 3f, 5f, 3f, 2.5f, 4.5f)
+            lineTo(2.5f, 18.5f)
+            cubicTo(5f, 17f, 9f, 17f, 12f, 20f)
+            cubicTo(15f, 17f, 19f, 17f, 21.5f, 18.5f)
+            lineTo(21.5f, 4.5f)
+            cubicTo(19f, 3f, 15f, 3f, 12f, 6f)
+            close()
+            moveTo(12f, 6f)
+            lineTo(12f, 20f)
+        }
+        Destination.ARENA -> Path().apply {
+            moveTo(7f, 4f)
+            lineTo(17f, 4f)
+            lineTo(17f, 10f)
+            cubicTo(17f, 17f, 7f, 17f, 7f, 10f)
+            close()
+            moveTo(7f, 6f)
+            lineTo(3f, 6f)
+            lineTo(3f, 8f)
+            cubicTo(3f, 10.5f, 5f, 12f, 7.4f, 12f)
+            moveTo(17f, 6f)
+            lineTo(21f, 6f)
+            lineTo(21f, 8f)
+            cubicTo(21f, 10.5f, 19f, 12f, 16.6f, 12f)
+            moveTo(12f, 15.5f)
+            lineTo(12f, 20f)
+            moveTo(8f, 20f)
+            lineTo(16f, 20f)
+        }
+        Destination.RESEARCH -> Path().apply {
+            moveTo(3.5f, 4f)
+            lineTo(3.5f, 20f)
+            lineTo(20.5f, 20f)
+            moveTo(7f, 15f)
+            lineTo(11f, 10f)
+            lineTo(15f, 12.5f)
+            lineTo(20f, 6f)
+        }
+    }
+    Canvas(Modifier.size(24.dp)) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            drawPath(shape, color, style = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

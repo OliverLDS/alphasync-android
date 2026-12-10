@@ -1,6 +1,9 @@
 name: Android debug APK
 
 'on':
+  push:
+    branches: [android-research-library]
+    paths: ['app/**']
   workflow_dispatch:
     inputs:
       fixture_only:

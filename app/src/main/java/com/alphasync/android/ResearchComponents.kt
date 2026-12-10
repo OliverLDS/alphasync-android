@@ -20,9 +20,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun ResearchHeading(title: String, controls: @Composable () -> Unit = {}) {
+internal fun ResearchHeading(
+    title: String,
+    showBrand: Boolean = true,
+    controls: @Composable () -> Unit = {},
+) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Text("AlphaSync", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        if (showBrand) {
+            Text("AlphaSync", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
         Text(
             title,
             Modifier.semantics { heading() },
@@ -38,7 +44,7 @@ internal fun ResearchEntryCard(
     title: String,
     badge: String?,
     subtitle: String,
-    summary: String,
+    summary: String = "",
     thumbnail: (@Composable () -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
@@ -58,11 +64,13 @@ internal fun ResearchEntryCard(
                     Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    subtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        subtitle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.labelLarge)
             }
         }
