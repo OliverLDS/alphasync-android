@@ -1,8 +1,6 @@
 name: Android local-signing test kit
 
 'on':
-  push:
-    branches: [android-cache-saved]
   workflow_dispatch:
     inputs:
       first_version_code:

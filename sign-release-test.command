@@ -53,6 +53,23 @@ def copy_kit(source, work, expected_manifest):
         raise ValueError("A signing kit file failed its checksum check.")
 
 
+def find_download(folder, expected_manifest):
+    for candidate in sorted(folder.glob(f"{KIT_NAME}*")):
+        try:
+            if candidate.is_dir():
+                manifest = (candidate / "SHA256SUMS").read_bytes()
+            elif candidate.suffix == ".zip":
+                with ZipFile(candidate) as archive:
+                    manifest = archive.read(f"{KIT_NAME}/SHA256SUMS")
+            else:
+                continue
+        except (OSError, KeyError, BadZipFile):
+            continue
+        if hashlib.sha256(manifest).hexdigest() == expected_manifest:
+            return candidate
+    raise ValueError("Download the matching release test kit or pass its path as the second argument.")
+
+
 def get_keychain_password():
     password = subprocess.run(
         ["/usr/bin/security", "find-generic-password", "-s", "AlphaSync Android release keystore",
@@ -96,7 +113,7 @@ def sign_pair(work, keys, output):
         if [value.lower() for value in certs] != [expected_cert]:
             raise ValueError(f"{filename} did not verify against the local AlphaSync release certificate.")
 
-    output.mkdir(mode=0o700, exist_ok=True)
+    output.mkdir(mode=0o700, parents=True, exist_ok=True)
     for filename in OUTPUT_NAMES.values():
         os.link(work / filename, output / filename)
         print(f"Verified {output / filename}")
@@ -107,27 +124,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest_sha256", help="SHA-256 of the kit manifest shown by GitHub Actions")
     parser.add_argument("kit", nargs="?", type=Path, help="Downloaded ZIP or extracted kit directory")
+    parser.add_argument("--output-name", help="Subfolder in release-test-apks for this test pair")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-fA-F0-9]{64}", args.manifest_sha256):
         parser.error("manifest_sha256 must be a 64-character SHA-256 digest")
+
+    if args.output_name and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.output_name):
+        parser.error("output-name must start with a letter or number and contain only letters, numbers, dots, underscores, and hyphens")
 
     os.umask(0o077)
     root = Path(__file__).resolve().parent
     keys = root / ".release-signing"
     output = root / "release-test-apks"
+    if args.output_name:
+        output /= args.output_name
+    if output.is_symlink() or (root / "release-test-apks").is_symlink():
+        sys.exit("The APK output folder must be a directory on this Mac.")
     if any((output / name).exists() or (output / name).is_symlink() for name in OUTPUT_NAMES.values()):
         sys.exit("A signed test APK already exists. Move the previous pair before signing a new one.")
-    if args.kit:
-        kit = args.kit.expanduser()
-    else:
-        downloads = Path.home() / "Downloads"
-        archive = downloads / f"{KIT_NAME}.zip"
-        kit = archive if archive.is_file() else downloads / KIT_NAME
-
     try:
+        expected_manifest = args.manifest_sha256.lower()
+        kit = args.kit.expanduser() if args.kit else find_download(Path.home() / "Downloads", expected_manifest)
         with tempfile.TemporaryDirectory(prefix="apk-signing-", dir=keys) as temp:
             work = Path(temp)
-            copy_kit(kit, work, args.manifest_sha256.lower())
+            copy_kit(kit, work, expected_manifest)
             sign_pair(work, keys, output)
     except (OSError, ValueError, KeyError, BadZipFile, subprocess.CalledProcessError) as error:
         sys.exit(f"Signing did not finish: {error}")

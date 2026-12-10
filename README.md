@@ -20,7 +20,7 @@ The data date on the list describes the library’s snapshot. Strategy detail re
 
 Run **Android local-signing test kit** in GitHub Actions with two consecutive version codes. CI tests the app and prepares two aligned, unsigned APKs. It exercises signing with a disposable key. Download the kit to your Mac and copy the SHA-256 of `SHA256SUMS` from the **Include portable Java for the signing Mac** step.
 
-From a regular Terminal, run `./sign-release-test.command <manifest-sha256>`. The helper reads the release keystore password from your login Keychain and verifies both signed APKs against your release certificate. You can pass the downloaded ZIP or extracted folder as a second argument if it is outside Downloads. The signed files are in `release-test-apks/`.
+From a regular Terminal, run `./sign-release-test.command <manifest-sha256>`. The helper reads the release keystore password from your login Keychain and verifies both signed APKs against your release certificate. You can pass the downloaded ZIP or extracted folder as a second argument if it is outside Downloads. The signed files are in `release-test-apks/`. Pass `--output-name <version>` to keep a new test pair alongside the previous one.
 
 Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the same package, uninstall it first. Open AlphaSync and confirm the three destinations load. Then open **AlphaSync-update.apk** without uninstalling. Confirm Android offers an update, the version changes in **Settings → Apps → AlphaSync**, and all three destinations still open. Keep the signed APKs private until the install and update checks pass.
 
@@ -36,7 +36,7 @@ The app reads the plot registry from `/api/research-library/latest.json`. The op
 
 ## Cache and bookmarks
 
-Library, Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
+Library, Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Equity charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
 
 Use **Bookmark** in a detail and **Saved** in the corresponding destination. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
 
