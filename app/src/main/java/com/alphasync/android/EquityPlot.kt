@@ -275,7 +275,7 @@ private fun PlotWithAxes(
                                 }
                             }
                         }
-                        if (BuildConfig.DEBUG) {
+                        if (chartDiagnostics) {
                             Log.d("AlphaSyncChart", "path_prepare_ms=${(System.nanoTime() - started) / 1_000_000}")
                         }
                         val curveStroke = Stroke(2.dp.toPx())

@@ -57,10 +57,16 @@ internal fun ResearchScreen(
     val listState = rememberLazyListState()
     val libraryState by rememberCatalogState(repository.catalog, attempt)
     val library = (libraryState as? LoadState.Ready)?.value
-    val plot = library?.entries?.firstOrNull { it.id == selectedId }
-    BackHandler(selectedId != null) { selectedId = null }
-    if (library != null && plot != null) {
-        key(plot.id) { ResearchPlotDetail(repository, plot, library.isSnapshot, saved) { selectedId = null } }
+    var openCatalog by remember { mutableStateOf<ResearchLibrary?>(null) }
+    val detail = openCatalog ?: library
+    val plot = detail?.entries?.firstOrNull { it.id == selectedId }
+    val close = {
+        selectedId = null
+        openCatalog = null
+    }
+    BackHandler(selectedId != null, onBack = close)
+    if (detail != null && plot != null) {
+        key(plot.id) { ResearchPlotDetail(repository, plot, detail.isSnapshot, saved, onBack = close) }
         return
     }
 
@@ -76,11 +82,11 @@ internal fun ResearchScreen(
                 }
             }
         }
-        when (libraryState) {
+        when (val result = libraryState) {
             LoadState.Loading -> LoadingIndicator("Loading Research Library")
             LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
             is LoadState.Ready -> {
-                val data = libraryState.value
+                val data = result.value
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
@@ -103,7 +109,10 @@ internal fun ResearchScreen(
                             }.orEmpty(),
                             summary = change.orEmpty(),
                             thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
-                            onOpen = { selectedId = entry.id },
+                            onOpen = {
+                                openCatalog = data
+                                selectedId = entry.id
+                            },
                         )
                     }
                 }
@@ -176,8 +185,11 @@ private fun ResearchPlotDetail(
     saved: SavedItems,
     onBack: () -> Unit,
 ) {
-    val state by produceState<ResearchDetail<Bitmap>?>(null, repository, plot, isSnapshot) {
-        value = withContext(Dispatchers.IO) { repository.loadDetail(plot, isSnapshot, ::decodeSvg) }
+    val state = key(plot, isSnapshot) {
+        val loaded by produceState<ResearchDetail<Bitmap>?>(null, repository) {
+            value = withContext(Dispatchers.IO) { repository.loadDetail(plot, isSnapshot, ::decodeSvg) }
+        }
+        loaded
     }
     val uriHandler = LocalUriHandler.current
     var webFailed by remember { mutableStateOf(false) }
@@ -288,10 +300,13 @@ private fun ResearchBriefRow(row: BriefRow) {
 
 @Composable
 private fun ResearchFullChart(repository: ResearchRepository, plot: ResearchPlot, isSnapshot: Boolean) {
-    val state by produceState<LoadState<Bitmap>>(LoadState.Loading, repository, plot, isSnapshot) {
-        value = withContext(Dispatchers.IO) {
-            repository.loadSvg(plot, isSnapshot, ::decodeSvg)?.let { LoadState.Ready(it) } ?: LoadState.Failed
+    val state = key(plot, isSnapshot) {
+        val loaded by produceState<LoadState<Bitmap>>(LoadState.Loading, repository) {
+            value = withContext(Dispatchers.IO) {
+                repository.loadSvg(plot, isSnapshot, ::decodeSvg)?.let { LoadState.Ready(it) } ?: LoadState.Failed
+            }
         }
+        loaded
     }
     when (val chart = state) {
         LoadState.Loading -> LoadingIndicator("Loading published chart")

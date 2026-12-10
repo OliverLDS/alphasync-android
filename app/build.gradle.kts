@@ -8,6 +8,7 @@ plugins {
 }
 
 val fixtureOnly = providers.gradleProperty("fixtureOnly").map(String::toBooleanStrict).orElse(false)
+val chartDiagnostics = providers.gradleProperty("chartDiagnostics").map(String::toBooleanStrict).orElse(false)
 val buildVersionCode = providers.gradleProperty("buildVersionCode").map(String::toInt).orElse(19)
 val buildVersionName = providers.gradleProperty("buildVersionName").orElse("0.6.0-beta.1")
 val robolectricRuntime by configurations.creating {
@@ -26,6 +27,7 @@ android {
         versionCode = buildVersionCode.get()
         versionName = buildVersionName.get()
         buildConfigField("boolean", "FIXTURE_ONLY", fixtureOnly.get().toString())
+        buildConfigField("boolean", "CHART_DIAGNOSTICS", chartDiagnostics.get().toString())
     }
 
     buildFeatures {

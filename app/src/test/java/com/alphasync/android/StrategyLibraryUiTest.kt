@@ -212,6 +212,28 @@ class StrategyLibraryUiTest {
         compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
     }
 
+    @Test
+    fun bookmarkedResearchCanBeFilteredAndRemoved() {
+        val bundled = AssetSource(::readFixture)
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        val pilot = "Inflation and Labor Dashboard"
+        val other = "Federal Reserve Balance-Sheet Mirror Board"
+        awaitText(pilot)
+        compose.onNodeWithText(pilot).performClick()
+        compose.onNodeWithText("Bookmark").performClick()
+        compose.onNodeWithText("Remove bookmark").assertIsDisplayed()
+        compose.onNodeWithText("‹ Research Library").performClick()
+        compose.onNodeWithText("Saved").performClick().assertIsSelected()
+        compose.onNodeWithText(pilot).assertIsDisplayed()
+        compose.onNodeWithText(other).assertDoesNotExist()
+
+        compose.onNodeWithText(pilot).performClick()
+        compose.onNodeWithText("Remove bookmark").performClick()
+        compose.onNodeWithText("‹ Research Library").performClick()
+        compose.onNodeWithText("No bookmarked plots yet").assertIsDisplayed()
+    }
+
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
         checkNotNull(javaClass.getResourceAsStream("/$name"))
     }

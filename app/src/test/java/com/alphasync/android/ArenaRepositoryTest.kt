@@ -61,6 +61,22 @@ class ArenaRepositoryTest {
     }
 
     @Test
+    fun parsesTheArenaEndpointAndLeaderPointsFromTheWebsiteRelease() {
+        val registry = checkNotNull(javaClass.getResourceAsStream("/arena/2026-12-09/latest.json"))
+            .bufferedReader().use { it.readText() }
+        val pointBytes = checkNotNull(javaClass.getResourceAsStream("/arena/2026-12-09/leader-points.json"))
+            .use { it.readBytes() }
+        val arena = parseArena(registry)
+        assertEquals("2026-12-09", arena.dataAsOf)
+        assertEquals(5, arena.competitors.size)
+        val leader = arena.competitors.first()
+        assertEquals("portfolio--equal_weight_rebalance", leader.id)
+        assertEquals(1, leader.seasonRank)
+        assertTrue(checkNotNull(leader.pointsPath).endsWith("/curve-points/v1/portfolio-equal-weight-rebalance.json"))
+        assertEquals(listOf(100, 100), parseEquitySeries(pointBytes, leader.id, "1d").lines.map { it.points.size })
+    }
+
+    @Test
     fun rejectsChartLinksToADifferentRelease() {
         val payload = assets.read(ARENA_FIXTURE_PATH).decodeToString()
             .replace("/releases/arena-fixture/equity-curves/", "/releases/different/equity-curves/")

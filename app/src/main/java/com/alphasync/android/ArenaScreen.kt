@@ -45,10 +45,16 @@ internal fun ArenaScreen(
     val listState = rememberLazyListState()
     val state by rememberCatalogState(repository.catalog, attempt)
     val snapshot = (state as? LoadState.Ready)?.value
-    val competitor = snapshot?.competitors?.find { it.id == selectedId }
-    BackHandler(selectedId != null) { selectedId = null }
-    if (snapshot != null && competitor != null) {
-        ArenaDetail(snapshot, competitor, repository, saved, chartBegan) { selectedId = null }
+    var openCatalog by remember { mutableStateOf<ArenaSnapshot?>(null) }
+    val detail = openCatalog ?: snapshot
+    val competitor = detail?.competitors?.find { it.id == selectedId }
+    val close = {
+        selectedId = null
+        openCatalog = null
+    }
+    BackHandler(selectedId != null, onBack = close)
+    if (detail != null && competitor != null) {
+        ArenaDetail(detail, competitor, repository, saved, chartBegan, back = close)
     } else {
         Column(Modifier.fillMaxSize()) {
             ResearchHeading("Multi-asset Arena")
@@ -74,7 +80,7 @@ internal fun ArenaScreen(
                     }
                 }
             }
-            when (state) {
+            when (val result = state) {
                 LoadState.Loading -> LoadingIndicator("Loading Arena standings")
                 LoadState.Failed -> RetryMessage("Arena standings could not be loaded") { attempt++ }
                 is LoadState.Ready -> LazyColumn(
@@ -82,7 +88,7 @@ internal fun ArenaScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val data = state.value
+                    val data = result.value
                     val shown = data.competitors.filter { !savedOnly || saved.contains(arenaBookmarkId(it.id)) }
                     if (shown.isEmpty()) {
                         item {
@@ -110,6 +116,7 @@ internal fun ArenaScreen(
                             ).joinToString(" · "),
                             onOpen = {
                                 chartBegan = System.nanoTime()
+                                openCatalog = data
                                 selectedId = row.id
                             },
                         )

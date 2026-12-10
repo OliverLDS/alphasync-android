@@ -76,7 +76,13 @@ internal fun StrategyLibraryApp(
     }
 
     val library = (libraryState as? LoadState.Ready)?.value
-    val entry = library?.entries?.find { it.id == selectedId }
+    var openCatalog by remember { mutableStateOf<StrategyLibrary?>(null) }
+    val detailLibrary = openCatalog ?: library
+    val entry = detailLibrary?.entries?.find { it.id == selectedId }
+    val close = {
+        selectedId = null
+        openCatalog = null
+    }
     val warmEntries = library?.takeUnless { it.isSnapshot }?.entries.orEmpty()
         .filter { it.overviewPath != null && saved.contains(strategyBookmarkId(tab, it.id)) }.take(2)
     LaunchedEffect(tab, warmEntries) {
@@ -85,12 +91,12 @@ internal fun StrategyLibraryApp(
             for (candidate in warmEntries) repository.warmOverview(candidate, tab)
         }
     }
-    BackHandler(enabled = selectedId != null) { selectedId = null }
+    BackHandler(enabled = selectedId != null, onBack = close)
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         val modifier = Modifier.padding(insets)
-        if (library != null && entry != null) {
+        if (detailLibrary != null && entry != null) {
             Column(modifier.fillMaxSize()) {
-                StrategyDetail(tab, library, entry, repository, saved, chartBegan, onBack = { selectedId = null })
+                StrategyDetail(tab, detailLibrary, entry, repository, saved, chartBegan, onBack = close)
             }
         } else {
             savedLists.SaveableStateProvider("LIBRARY:$tabName") {
@@ -100,12 +106,13 @@ internal fun StrategyLibraryApp(
                     libraryState,
                     saved,
                     changeTab = {
-                        selectedId = null
+                        close()
                         tabName = it.name
                     },
                     refresh = { attempt++ },
                     openEntry = {
                         chartBegan = System.nanoTime()
+                        openCatalog = library
                         selectedId = it.id
                     },
                 )

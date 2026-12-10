@@ -26,13 +26,21 @@ Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the sam
 
 ## Multi-asset Arena
 
-Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena uses bundled data while a stable public discovery endpoint is pending.
+Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena reads the active multi-asset standings from `/api/arena/latest.json` and falls back to the bundled snapshot on a first offline launch.
 
 ## Research Library pilot
 
 Tap **Research** in the bottom navigation to browse plot thumbnails, titles, and coverage dates. **Inflation and Labor Dashboard** shows the latest and previous observations, their dates, and the published changes when its brief is available. Its shared data date reflects the slowest required series, and each row shows its own observation dates. **About this chart** opens the description. **View chart** loads the original SVG on demand, and **View brief** returns to the observations. Other plots open the published SVG with fullscreen zoom. The plot detail also links to its canonical page with **Open on web**.
 
 The app reads the plot registry from `/api/research-library/latest.json`. The optional `brief_table` points to JSON schema 1.0. The app accepts release-scoped brief, thumbnail, and SVG paths from the same release as the registry and caches validated assets by URL. Missing or invalid briefs use the published SVG. The offline snapshot includes three plots and a clearly labeled example brief with synthetic observation values.
+
+## Cache and bookmarks
+
+Library, Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
+
+Use **Bookmark** in a detail and **Saved** in the corresponding destination. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
+
+For device diagnostics, build with `-PchartDiagnostics=true` and capture `adb logcat -s AlphaSyncChart`. Compare `tap_to_chart_ms` on the first open, an immediate reopen, and the first open after a process restart. The trace also records memory, disk, network, or bundled reads, parse time, and plot-path preparation time.
 
 ## Published data and Daily discovery
 

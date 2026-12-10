@@ -9,10 +9,21 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    private var resumeCount by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        resumeCount++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -24,7 +35,7 @@ class MainActivity : ComponentActivity() {
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
             chartCacheDirectory = File(cacheDir, "equity-points-v1"),
             catalogCacheDirectory = File(cacheDir, "published-catalogs"),
-            chartTiming = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
+            chartTiming = { if (chartDiagnostics) Log.d("AlphaSyncChart", it) },
         )
         val research = ResearchRepository(
             published = AssetSource(::readPublishedAsset),
@@ -37,12 +48,14 @@ class MainActivity : ComponentActivity() {
             published = if (BuildConfig.FIXTURE_ONLY) null else AssetSource(::readPublishedAsset),
             catalogDirectory = File(cacheDir, "published-catalogs"),
             chartDirectory = File(cacheDir, "arena-charts"),
-            timing = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
+            timing = { if (chartDiagnostics) Log.d("AlphaSyncChart", it) },
         )
         val saved = SavedItems(getSharedPreferences("saved-alpha", MODE_PRIVATE))
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
-                AlphaSyncApp(repository, arena, research, saved)
+                CompositionLocalProvider(LocalCatalogResume provides resumeCount) {
+                    AlphaSyncApp(repository, arena, research, saved)
+                }
             }
         }
     }
