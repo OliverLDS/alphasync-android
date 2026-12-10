@@ -1,0 +1,58 @@
+name: Android published beta smoke
+
+'on':
+  push:
+    branches: [android-published-smoke]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Check published APK identity and update compatibility
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          base="https://alphasync.pages.dev/downloads"
+          certificate="f85601c3145a13552eea1c0b72727001ebff45dda44fbdd6bf3fab381f0bf445"
+          check_release() {
+            local version="$1" code="$2" digest="$3"
+            local apk="$RUNNER_TEMP/AlphaSync-$version.apk"
+            curl --fail --silent --show-error --proto '=https' --retry 2 --max-time 45 \
+              "$base/AlphaSync-$version.apk" --output "$apk"
+            printf '%s  %s\n' "$digest" "$apk" | sha256sum --check
+            unzip -tq "$apk"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+            "$tools/apksigner" verify --print-certs "$apk" > "$apk.cert"
+            test "$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$apk.cert")" = "$certificate"
+            "$tools/aapt" dump badging "$apk" > "$apk.badging"
+            grep -F "package: name='com.alphasync.android' versionCode='$code' versionName='$version'" "$apk.badging"
+            grep -Fx "sdkVersion:'26'" "$apk.badging"
+            if grep -q '^application-debuggable' "$apk.badging"; then
+              return 1
+            fi
+          }
+          previous_code=18
+          current_code=20
+          check_release "0.5.3-beta.2" "$previous_code" a2f089e9314f1946ee8236687bbee1e9c49d046226938d72e36002a562ebc2f2
+          check_release "0.6.0-beta.2" "$current_code" dd76d8d46554ede26d83dd5351638913d590399d83c26330f3dbc762f47e865d
+          test "$current_code" -gt "$previous_code"
+      - name: Check live data contracts and offline reopening
+        run: gradle --no-daemon -PliveSmoke=true :app:testDebugUnitTest

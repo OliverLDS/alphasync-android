@@ -24,6 +24,18 @@ From a regular Terminal, run `./sign-release-test.command <manifest-sha256>`. Th
 
 Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the same package, uninstall it first. Open AlphaSync and confirm the three destinations load. Then open **AlphaSync-update.apk** without uninstalling. Confirm Android offers an update, the version changes in **Settings → Apps → AlphaSync**, and all three destinations still open. Keep the signed APKs private until the install and update checks pass.
 
+## Published beta smoke test
+
+**Android published beta smoke** runs on Linux against the APKs already on the AlphaSync website. It verifies their hashes, package name, release signatures, SDK floor, and increasing version codes. It also checks the live Daily, 4H, Arena, and representative Research links using the app's parsers, plus offline reopening with a simulated network failure. The workflow does not build or upload an APK. To run the app tests alone, use `gradle --no-daemon -PliveSmoke=true :app:testDebugUnitTest`.
+
+### Physical-phone checklist
+
+1. From [Download for Android](https://alphasync.pages.dev/android/), install the current beta over the previous signed beta. Confirm Android offers **Update** and **Settings → Apps → AlphaSync** shows `0.6.0-beta.2`. Install on a fresh device separately if available.
+2. Online, open **Daily** and **4H** once each. Choose a highlighted chart you have not opened on this installation. Check that the native curve and published date appear. Open a 4H chart fullscreen to exercise full points. Check **Arena** for a published date and **Research** for the Inflation and Labor brief.
+3. Reopen the same Daily and 4H charts immediately. Enable airplane mode, restart the app, and reopen those charts. The last published catalogs and visited curves should still appear with their original dates. If the curve changes to an SVG or fails to open, record that with the entry name.
+4. On the website APK, use a screen recording to measure from tapping the row to the first visible curve for each open. Record the device and Android version, app version, Wi-Fi or cellular, tab, strategy and instrument, and the first-open, warm, and offline-after-restart times. A chart that falls back to the SVG should be marked **SVG**.
+5. If a diagnostics-enabled build is already available, start `adb logcat -v threadtime -s AlphaSyncChart` before the same actions. Keep the `tap_to_chart_ms`, `source`, `read_ms`, `read_failed_ms`, `parse_ms`, and `path_prepare_ms` lines where present. The published APK uses screen-recorded timing because chart logging is disabled in that build.
+
 ## Multi-asset Arena
 
 Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena reads the active multi-asset standings from `/api/arena/latest.json` and falls back to the bundled snapshot on a first offline launch.

@@ -7,6 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val liveSmoke = providers.gradleProperty("liveSmoke").map(String::toBooleanStrict).orElse(false)
 val fixtureOnly = providers.gradleProperty("fixtureOnly").map(String::toBooleanStrict).orElse(false)
 val chartDiagnostics = providers.gradleProperty("chartDiagnostics").map(String::toBooleanStrict).orElse(false)
 val buildVersionCode = providers.gradleProperty("buildVersionCode").map(String::toInt).orElse(19)
@@ -51,6 +52,8 @@ kotlin {
 tasks.withType<Test>().configureEach {
     inputs.files(robolectricRuntime)
     systemProperty("robolectric.offline", "true")
+    systemProperty("alphasync.liveSmoke", liveSmoke.get().toString())
+    if (liveSmoke.get()) testLogging.events("passed", "failed")
     doFirst {
         systemProperty("robolectric.dependency.dir", robolectricRuntime.singleFile.parent)
     }

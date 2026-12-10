@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import java.io.IOException
@@ -99,6 +100,40 @@ class StrategyLibraryUiTest {
         compose.onNodeWithContentDescription("Exit fullscreen").assertHasClickAction().performClick()
         compose.onNodeWithText("Zoom in").assertDoesNotExist()
         assertSelectionMetrics()
+    }
+
+    @Test
+    fun reopensARecentlyViewedPublishedChartAfterNetworkGoesOffline() {
+        val offline = AtomicBoolean()
+        val reads = ConcurrentLinkedQueue<String>()
+        val offlineReads = ConcurrentLinkedQueue<String>()
+        val published = AssetSource { path ->
+            reads.add(path)
+            if (offline.get()) {
+                offlineReads.add(path)
+                throw IOException("Simulated airplane mode")
+            }
+            readFixture(path)
+        }
+        val repository = StrategyLibraryRepository(published = published, snapshot = AssetSource(::readFixture))
+        compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
+        compose.onNodeWithText("4H").performClick()
+        val publishedDate = "Published library · Data through 2026-12-06"
+        awaitText(publishedDate)
+        val chart = hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
+        compose.onNode(chart).performClick()
+        awaitText("Equity multiple")
+        assertEquals(1, reads.count { "/curve-overviews/" in it })
+
+        offline.set(true)
+        compose.onNodeWithText("‹  Strategy Library").performClick()
+        compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(timeoutMillis = 15_000) { FOUR_HOUR_PATH in offlineReads }
+        compose.onNodeWithText(publishedDate).assertIsDisplayed()
+        compose.onNode(chart).performClick()
+        awaitText("Equity multiple")
+        assertEquals(1, reads.count { "/curve-overviews/" in it })
+        assertFalse(offlineReads.any { "/curve-" in it || "/equity-curves/" in it })
     }
 
     @Test
