@@ -198,6 +198,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("About this chart").performClick()
         compose.onNodeWithText(summary).assertDoesNotExist()
 
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("View chart"))
         compose.onNodeWithText("View chart").performClick()
         awaitText("Published SVG chart")
         compose.onNodeWithText("View brief").performClick()

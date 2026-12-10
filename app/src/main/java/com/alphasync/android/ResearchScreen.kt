@@ -165,11 +165,6 @@ private fun ResearchPlotDetail(
                 date?.let { Text("Shared data through $it", style = MaterialTheme.typography.bodySmall) }
                 if (isSnapshot) Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (brief != null && plot.svg != null) {
-                        TextButton(onClick = { showSvg = !showSvg }) {
-                            Text(if (showSvg) "View brief" else "View chart")
-                        }
-                    }
                     if (plot.summary != null) {
                         TextButton(
                             onClick = { showSummary = !showSummary },
@@ -187,16 +182,25 @@ private fun ResearchPlotDetail(
                         }
                     }) { Text("Open on web") }
                 }
-                if (showSummary) {
+                if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
+            }
+            if (showSummary) {
+                item(key = "about") {
                     plot.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
-                if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
             }
             when (val detail = state) {
                 null -> item { LoadingIndicator("Loading research") }
                 ResearchDetail.Website -> item { Text("Published chart unavailable in the app") }
                 is ResearchDetail.Svg -> item { PublishedSvgViewer(detail.value, plot.title, plot.title) }
                 is ResearchDetail.Brief -> {
+                    if (plot.svg != null) {
+                        item(key = "chart-toggle") {
+                            TextButton(onClick = { showSvg = !showSvg }) {
+                                Text(if (showSvg) "View brief" else "View chart")
+                            }
+                        }
+                    }
                     if (showSvg) {
                         item { ResearchFullChart(repository, plot, isSnapshot) }
                     } else {
