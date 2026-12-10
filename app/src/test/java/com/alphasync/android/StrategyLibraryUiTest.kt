@@ -127,8 +127,9 @@ class StrategyLibraryUiTest {
 
         offline.set(true)
         compose.onNodeWithText("‹  Strategy Library").performClick()
-        compose.onNodeWithText("Refresh").performClick()
-        compose.waitUntil(timeoutMillis = 15_000) { FOUR_HOUR_PATH in offlineReads }
+        val retained = repository.catalog(LibraryTab.FOUR_HOUR).refresh(force = true)
+        assertFalse(retained.isSnapshot)
+        assertEquals(listOf(FOUR_HOUR_PATH), offlineReads.toList())
         compose.onNodeWithText(publishedDate).assertIsDisplayed()
         compose.onNode(chart).performClick()
         awaitText("Equity multiple")

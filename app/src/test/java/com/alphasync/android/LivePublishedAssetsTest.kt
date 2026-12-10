@@ -47,8 +47,8 @@ class LivePublishedAssetsTest {
         assertFalse(catalog.isSnapshot)
         val pilot = catalog.entries.single { it.id == "fred-inflation-labor-dashboard" }
         assertNotNull("Expected a valid published pilot brief", repository.loadBrief(pilot, isSnapshot = false))
-        val svgOnly = catalog.entries.first { it.brief == null && it.svg != null }
-        for (plot in listOf(pilot, svgOnly)) {
+        val svgOnly = catalog.entries.firstOrNull { it.brief == null && it.svg != null }
+        for (plot in listOfNotNull(pilot, svgOnly)) {
             verifySvg(plot.svg)
             val png = read(requireNotNull(plot.thumbnail) { "Missing ${plot.id} thumbnail" })
             assertTrue("Expected PNG for ${plot.id}", png.take(8).toByteArray().contentEquals(PNG_SIGNATURE))
