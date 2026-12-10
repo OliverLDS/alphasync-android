@@ -1,16 +1,19 @@
 package com.alphasync.android
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 internal const val ARENA_FIXTURE_PATH = "/arena/multi-asset.json"
+internal const val ARENA_PUBLISHED_PATH = "/api/arena/latest.json"
 
 internal data class ArenaSnapshot(
     val seasonId: String,
     val startedOn: String,
     val dataAsOf: String,
     val competitors: List<ArenaCompetitor>,
+    val isSnapshot: Boolean = true,
 )
 
 internal data class ArenaCompetitor(
@@ -32,10 +35,37 @@ internal data class ArenaCompetitor(
         }
 }
 
-internal class ArenaRepository(private val bundled: AssetSource) {
-    fun load(): ArenaSnapshot = parseArena(bundled.read(ARENA_FIXTURE_PATH).decodeToString())
+internal class ArenaRepository(
+    private val bundled: AssetSource,
+    published: AssetSource? = null,
+    catalogDirectory: File? = null,
+    chartDirectory: File? = null,
+    private val timing: (String) -> Unit = {},
+) {
+    val catalog = PublishedCatalog(
+        directory = catalogDirectory,
+        key = "arena",
+        bundled = { CatalogDocument(ARENA_FIXTURE_PATH, bundled.read(ARENA_FIXTURE_PATH)) },
+        published = published?.let { source ->
+            { CatalogDocument(ARENA_PUBLISHED_PATH, source.read(ARENA_PUBLISHED_PATH)) }
+        },
+        parse = { document, isSnapshot ->
+            val path = if (isSnapshot) ARENA_FIXTURE_PATH else ARENA_PUBLISHED_PATH
+            if (document.path != path) throw JSONException("Invalid cached Arena path")
+            parseArena(document.bytes.decodeToString()).copy(isSnapshot = isSnapshot)
+        },
+    )
+
+    val charts = ChartAssets(chartDirectory, { path, isSnapshot ->
+        (if (isSnapshot) bundled else checkNotNull(published)).read(path)
+    }, timing)
+
+    fun load(): ArenaSnapshot = catalog.refresh(force = true)
 
     fun readChart(path: String): ByteArray = bundled.read(path)
+
+    fun reportChartFrame(began: Long) =
+        timing("scope=arena tap_to_chart_ms=${(System.nanoTime() - began) / 1_000_000}")
 }
 
 internal fun parseArena(json: String): ArenaSnapshot {

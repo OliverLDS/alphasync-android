@@ -26,7 +26,10 @@ internal data class ResearchPlot(
         get() = "https://alphasync.pages.dev/plots/$slug/"
 }
 
-internal data class ResearchBrief(val dataAsOf: String, val panels: List<BriefPanel>)
+internal data class ResearchBrief(val dataAsOf: String, val panels: List<BriefPanel>) {
+    val lastObservation: String? = panels.asSequence().flatMap { it.rows.asSequence() }
+        .flatMap { sequenceOf(it.latest?.date, it.previous?.date) }.filterNotNull().maxOrNull()
+}
 
 internal data class BriefPanel(val title: String, val rows: List<BriefRow>)
 
@@ -55,29 +58,43 @@ internal class ResearchRepository(
     cacheDirectory: File? = null,
 ) {
     private val cache = ImmutableAssetCache(cacheDirectory)
+    private val briefs = BoundedMemoryCache<ResearchBrief>(12) { 1 }
+    private val briefReads = Array(16) { Any() }
 
-    fun load(): ResearchLibrary {
-        if (!fixtureOnly) {
-            try {
-                return parseResearchLibrary(published.read(RESEARCH_LIBRARY_PATH), isSnapshot = false)
-            } catch (_: IOException) {
-                // Use the bundled registry until the public endpoint is reachable.
-            } catch (_: JSONException) {
-                // A malformed registry cannot supply verified asset links.
-            }
-        }
-        return parseResearchLibrary(bundled.read(RESEARCH_LIBRARY_PATH), isSnapshot = true)
-    }
+    val catalog = PublishedCatalog(
+        directory = cacheDirectory,
+        key = "research-library",
+        bundled = { CatalogDocument(RESEARCH_LIBRARY_PATH, bundled.read(RESEARCH_LIBRARY_PATH)) },
+        published = if (fixtureOnly) null else ({
+            CatalogDocument(RESEARCH_LIBRARY_PATH, published.read(RESEARCH_LIBRARY_PATH))
+        }),
+        parse = { document, isSnapshot ->
+            if (document.path != RESEARCH_LIBRARY_PATH) throw JSONException("Invalid cached research path")
+            parseResearchLibrary(document.bytes, isSnapshot)
+        },
+    )
+
+    fun load(): ResearchLibrary = catalog.refresh(force = true)
 
     fun <T : Any> loadDetail(
         plot: ResearchPlot,
         isSnapshot: Boolean,
         decodeSvg: (ByteArray) -> T?,
     ): ResearchDetail<T> {
-        val brief = readAsset(plot.brief, isSnapshot) { parseResearchBrief(it, plot.id, plot.dataAsOf) }
+        val brief = loadBrief(plot, isSnapshot)
         if (brief != null) return ResearchDetail.Brief(brief)
         val svg = loadSvg(plot, isSnapshot, decodeSvg)
         return if (svg == null) ResearchDetail.Website else ResearchDetail.Svg(svg)
+    }
+
+    fun loadBrief(plot: ResearchPlot, isSnapshot: Boolean): ResearchBrief? {
+        val path = plot.brief ?: return null
+        val key = "$isSnapshot:$path:${plot.id}:${plot.dataAsOf}"
+        return synchronized(briefReads[(key.hashCode() and Int.MAX_VALUE) % briefReads.size]) {
+            briefs.get(key) ?: readAsset(path, isSnapshot) {
+                parseResearchBrief(it, plot.id, plot.dataAsOf)
+            }?.also { briefs.put(key, it) }
+        }
     }
 
     fun <T : Any> loadSvg(

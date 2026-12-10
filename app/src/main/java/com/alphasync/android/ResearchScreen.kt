@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,42 +39,43 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
-import java.io.IOException
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONException
 
 @Composable
-internal fun ResearchScreen(repository: ResearchRepository) {
+internal fun ResearchScreen(
+    repository: ResearchRepository,
+    saved: SavedItems = remember { SavedItems() },
+) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    var savedOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val libraryState = key(attempt) {
-        val state by produceState<LoadState<ResearchLibrary>>(LoadState.Loading, repository) {
-            value = try {
-                LoadState.Ready(withContext(Dispatchers.IO) { repository.load() })
-            } catch (_: IOException) {
-                LoadState.Failed
-            } catch (_: JSONException) {
-                LoadState.Failed
-            }
-        }
-        state
-    }
+    val libraryState by rememberCatalogState(repository.catalog, attempt)
     val library = (libraryState as? LoadState.Ready)?.value
     val plot = library?.entries?.firstOrNull { it.id == selectedId }
     BackHandler(selectedId != null) { selectedId = null }
     if (library != null && plot != null) {
-        key(plot.id) { ResearchPlotDetail(repository, plot, library.isSnapshot) { selectedId = null } }
+        key(plot.id) { ResearchPlotDetail(repository, plot, library.isSnapshot, saved) { selectedId = null } }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        ResearchHeading("Research Library", showBrand = false)
+        ResearchHeading("Research Library", showBrand = false) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SavedFilter(savedOnly) { savedOnly = !savedOnly }
+                if (library?.isSnapshot == false) {
+                    TextButton(onClick = { attempt++ }) { Text("Refresh") }
+                }
+            }
+        }
         when (libraryState) {
             LoadState.Loading -> LoadingIndicator("Loading Research Library")
             LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
@@ -86,14 +89,19 @@ internal fun ResearchScreen(repository: ResearchRepository) {
                     if (data.isSnapshot) item {
                         SnapshotNotice(onRefresh = { attempt++ })
                     }
-                    if (data.entries.isEmpty()) item { Text("No research plots available") }
-                    items(data.entries, key = { it.id }) { entry ->
+                    val shown = data.entries.filter { !savedOnly || saved.contains(researchBookmarkId(it.id)) }
+                    if (shown.isEmpty()) item {
+                        Text(if (savedOnly) "No bookmarked plots yet" else "No research plots available")
+                    }
+                    items(shown, key = { it.id }) { entry ->
+                        val change = researchChange(repository, saved, entry, data.isSnapshot)
                         ResearchEntryCard(
                             title = entry.title,
                             badge = null,
                             subtitle = entry.dataAsOf?.let { date ->
                                 "Coverage · ${LocalDate.parse(date).format(coverageDateFormat)}"
                             }.orEmpty(),
+                            summary = change.orEmpty(),
                             thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
                             onOpen = { selectedId = entry.id },
                         )
@@ -103,6 +111,30 @@ internal fun ResearchScreen(repository: ResearchRepository) {
         }
     }
 }
+
+@Composable
+private fun researchChange(
+    repository: ResearchRepository,
+    saved: SavedItems,
+    plot: ResearchPlot,
+    isSnapshot: Boolean,
+): String? {
+    val bookmarkId = researchBookmarkId(plot.id)
+    if (isSnapshot || !saved.contains(bookmarkId)) return null
+    if (plot.brief == null) {
+        return "Coverage advanced".takeIf { saved.dateAdvanced(bookmarkId, plot.savedMark(null)) }
+    }
+    val latest by produceState<ResearchBrief?>(null, repository, plot) {
+        value = withContext(Dispatchers.IO) { repository.loadBrief(plot, isSnapshot = false) }
+    }
+    return "New observation".takeIf { saved.dateAdvanced(bookmarkId, plot.savedMark(latest)) }
+}
+
+private fun researchBookmarkId(id: String): String = "research/$id"
+
+private fun ResearchPlot.savedMark(brief: ResearchBrief?): SavedMark =
+    if (this.brief == null) SavedMark(dataAsOf, "coverage")
+    else SavedMark(brief?.lastObservation, "observation")
 
 private val coverageDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
@@ -141,6 +173,7 @@ private fun ResearchPlotDetail(
     repository: ResearchRepository,
     plot: ResearchPlot,
     isSnapshot: Boolean,
+    saved: SavedItems,
     onBack: () -> Unit,
 ) {
     val state by produceState<ResearchDetail<Bitmap>?>(null, repository, plot, isSnapshot) {
@@ -152,6 +185,11 @@ private fun ResearchPlotDetail(
     var showSummary by rememberSaveable { mutableStateOf(false) }
     val brief = (state as? ResearchDetail.Brief)?.value
     val date = brief?.dataAsOf ?: plot.dataAsOf
+    val bookmarkId = researchBookmarkId(plot.id)
+    val mark = plot.savedMark(brief)
+    LaunchedEffect(bookmarkId, mark, isSnapshot) {
+        if (!isSnapshot && mark.date != null) saved.markSeen(bookmarkId, mark)
+    }
     Column(Modifier.fillMaxSize()) {
         TextButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp)) {
             Text("‹ Research Library")
@@ -173,6 +211,7 @@ private fun ResearchPlotDetail(
                             },
                         ) { Text("About this chart") }
                     }
+                    BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
                     TextButton(onClick = {
                         webFailed = try {
                             uriHandler.openUri(plot.webUrl)

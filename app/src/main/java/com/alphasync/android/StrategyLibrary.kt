@@ -6,8 +6,6 @@ import java.io.InputStream
 import java.net.URL
 import java.time.LocalDate
 import javax.net.ssl.HttpsURLConnection
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -62,23 +60,30 @@ class StrategyLibraryRepository(
     private val snapshot: AssetSource,
     private val fixtureOnly: Boolean = false,
     chartCacheDirectory: File? = null,
+    catalogCacheDirectory: File? = null,
     private val chartTiming: (String) -> Unit = {},
 ) {
-    private val chartCache = EquitySeriesCache()
-    private val chartFiles = ImmutableAssetCache(chartCacheDirectory)
-    // Call from an I/O dispatcher. A fallback keeps the JSON and all its charts on the same source.
-    fun load(tab: LibraryTab): StrategyLibrary {
-        if (!fixtureOnly) {
-            try {
-                return loadFrom(tab, published, isSnapshot = false)
-            } catch (_: IOException) {
-                // The publisher may be offline or the Daily pointer may not be published yet.
-            } catch (_: JSONException) {
-                // A malformed payload or an unsupported version cannot be shown as current.
-            }
-        }
-        return loadFrom(tab, snapshot, isSnapshot = true)
+    internal val charts = ChartAssets(chartCacheDirectory, ::loadChart, chartTiming)
+    private val catalogs = LibraryTab.entries.associateWith { tab ->
+        PublishedCatalog(
+            directory = catalogCacheDirectory,
+            key = tab.libraryId,
+            bundled = { readCatalog(tab, snapshot) },
+            published = if (fixtureOnly) null else ({ readCatalog(tab, published) }),
+            parse = { document, isSnapshot ->
+                val valid = when (tab) {
+                    LibraryTab.DAILY -> dailyReleasePath.matches(document.path)
+                    LibraryTab.FOUR_HOUR -> document.path == FOUR_HOUR_PATH
+                }
+                if (!valid) throw JSONException("Invalid cached library path")
+                parseLibrary(document.bytes.decodeToString(), tab, document.path, isSnapshot)
+            },
+        )
     }
+
+    internal fun catalog(tab: LibraryTab): PublishedCatalog<StrategyLibrary> = catalogs.getValue(tab)
+
+    fun load(tab: LibraryTab): StrategyLibrary = catalog(tab).refresh(force = true)
 
     fun loadChart(path: String, isSnapshot: Boolean): ByteArray =
         (if (isSnapshot) snapshot else published).read(path)
@@ -90,7 +95,7 @@ class StrategyLibraryRepository(
     ): InitialEquitySeries? {
         val preview = entry.overviewPath?.let { path ->
             try {
-                loadEquitySeriesAt(path, entry, tab, isSnapshot)
+                charts.points(path, isSnapshot, entry.id, tab.timeframe)
             } catch (_: IOException) {
                 null
             } catch (_: JSONException) {
@@ -102,66 +107,28 @@ class StrategyLibraryRepository(
     }
 
     internal suspend fun loadEquitySeries(entry: StrategyEntry, tab: LibraryTab, isSnapshot: Boolean): EquitySeries? =
-        entry.pointsPath?.let { loadEquitySeriesAt(it, entry, tab, isSnapshot) }
+        entry.pointsPath?.let { charts.points(it, isSnapshot, entry.id, tab.timeframe) }
 
-    private suspend fun loadEquitySeriesAt(
-        path: String,
-        entry: StrategyEntry,
-        tab: LibraryTab,
-        isSnapshot: Boolean,
-    ): EquitySeries {
-        val key = "${if (isSnapshot) "snapshot" else "published"}:${tab.timeframe}:${entry.id}:$path"
-        chartCache.readMemory(key)?.let {
-            chartTiming("source=memory")
-            return it
+    internal suspend fun warmOverview(entry: StrategyEntry, tab: LibraryTab) {
+        val path = entry.overviewPath ?: return
+        try {
+            charts.points(path, false, entry.id, tab.timeframe)
+        } catch (_: IOException) {
+            // The visible chart retains its normal fallback when opened.
+        } catch (_: JSONException) {
+            // Invalid overviews are left to the normal on-demand fallback.
         }
-
-        if (!isSnapshot) {
-            val cached = withContext(Dispatchers.IO) { chartFiles.readDisk(path) }
-            if (cached != null) {
-                try {
-                    val series = decodePoints(cached, entry, tab, "disk")
-                    chartCache.remember(key, series)
-                    return series
-                } catch (_: JSONException) {
-                    withContext(Dispatchers.IO) { chartFiles.removeDisk(path) }
-                }
-            }
-        }
-
-        val source = if (isSnapshot) "snapshot" else "network"
-        val started = System.nanoTime()
-        val bytes = try {
-            withContext(Dispatchers.IO) { loadChart(path, isSnapshot) }
-        } catch (error: IOException) {
-            chartTiming("source=$source read_failed_ms=${(System.nanoTime() - started) / 1_000_000}")
-            throw error
-        }
-        chartTiming("source=$source read_ms=${(System.nanoTime() - started) / 1_000_000} decoded_bytes=${bytes.size}")
-        val series = decodePoints(bytes, entry, tab, source)
-        chartCache.remember(key, series)
-        if (!isSnapshot) withContext(Dispatchers.IO) { chartFiles.writeDisk(path, bytes) }
-        return series
     }
 
-    private suspend fun decodePoints(
-        bytes: ByteArray,
-        entry: StrategyEntry,
-        tab: LibraryTab,
-        source: String,
-    ): EquitySeries = withContext(Dispatchers.Default) {
-        val started = System.nanoTime()
-        val series = parseEquitySeries(bytes, entry.id, tab.timeframe)
-        chartTiming("source=$source parse_ms=${(System.nanoTime() - started) / 1_000_000}")
-        series
-    }
+    internal fun reportChartFrame(tab: LibraryTab, began: Long) =
+        chartTiming("scope=${tab.timeframe} tap_to_chart_ms=${(System.nanoTime() - began) / 1_000_000}")
 
-    private fun loadFrom(tab: LibraryTab, source: AssetSource, isSnapshot: Boolean): StrategyLibrary {
+    private fun readCatalog(tab: LibraryTab, source: AssetSource): CatalogDocument {
         val libraryPath = when (tab) {
             LibraryTab.DAILY -> dailyPath(source.read(DAILY_POINTER_PATH).decodeToString())
             LibraryTab.FOUR_HOUR -> FOUR_HOUR_PATH
         }
-        return parseLibrary(source.read(libraryPath).decodeToString(), tab, libraryPath, isSnapshot)
+        return CatalogDocument(libraryPath, source.read(libraryPath))
     }
 }
 

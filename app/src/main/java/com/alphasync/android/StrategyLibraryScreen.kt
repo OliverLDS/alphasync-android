@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,8 +45,7 @@ import java.io.IOException
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneOffset
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.json.JSONException
 
 internal sealed interface LoadState<out T> {
@@ -60,35 +60,37 @@ internal sealed interface ChartContent {
 }
 
 @Composable
-fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
+internal fun StrategyLibraryApp(
+    repository: StrategyLibraryRepository,
+    saved: SavedItems = remember { SavedItems() },
+) {
     var tabName by rememberSaveable { mutableStateOf(LibraryTab.DAILY.name) }
     val tab = LibraryTab.valueOf(tabName)
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val savedLists = rememberSaveableStateHolder()
-    var attempt by remember { mutableIntStateOf(0) }
-    val libraryState = key(tab, attempt) {
-        val state by produceState<LoadState<StrategyLibrary>>(LoadState.Loading, repository, tab) {
-            value = withContext(Dispatchers.IO) {
-                try {
-                    LoadState.Ready(repository.load(tab))
-                } catch (_: IOException) {
-                    LoadState.Failed
-                } catch (_: JSONException) {
-                    LoadState.Failed
-                }
-            }
-        }
+    var attempt by remember(tab) { mutableIntStateOf(0) }
+    var chartBegan by remember { mutableStateOf<Long?>(null) }
+    val libraryState = key(tab) {
+        val state by rememberCatalogState(repository.catalog(tab), attempt)
         state
     }
 
     val library = (libraryState as? LoadState.Ready)?.value
     val entry = library?.entries?.find { it.id == selectedId }
+    val warmEntries = library?.takeUnless { it.isSnapshot }?.entries.orEmpty()
+        .filter { it.overviewPath != null && saved.contains(strategyBookmarkId(tab, it.id)) }.take(2)
+    LaunchedEffect(tab, warmEntries) {
+        if (selectedId == null && warmEntries.isNotEmpty()) {
+            delay(500)
+            for (candidate in warmEntries) repository.warmOverview(candidate, tab)
+        }
+    }
     BackHandler(enabled = selectedId != null) { selectedId = null }
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         val modifier = Modifier.padding(insets)
         if (library != null && entry != null) {
             Column(modifier.fillMaxSize()) {
-                StrategyDetail(tab, library, entry, repository, onBack = { selectedId = null })
+                StrategyDetail(tab, library, entry, repository, saved, chartBegan, onBack = { selectedId = null })
             }
         } else {
             savedLists.SaveableStateProvider("LIBRARY:$tabName") {
@@ -96,12 +98,16 @@ fun StrategyLibraryApp(repository: StrategyLibraryRepository) {
                     modifier,
                     tab,
                     libraryState,
+                    saved,
                     changeTab = {
                         selectedId = null
                         tabName = it.name
                     },
                     refresh = { attempt++ },
-                    openEntry = { selectedId = it.id },
+                    openEntry = {
+                        chartBegan = System.nanoTime()
+                        selectedId = it.id
+                    },
                 )
             }
         }
@@ -113,11 +119,13 @@ private fun StrategyList(
     modifier: Modifier,
     tab: LibraryTab,
     libraryState: LoadState<StrategyLibrary>,
+    saved: SavedItems,
     changeTab: (LibraryTab) -> Unit,
     refresh: () -> Unit,
     openEntry: (StrategyEntry) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var savedOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     Column(modifier.fillMaxSize()) {
         ResearchHeading("Strategy Library") {
@@ -154,6 +162,7 @@ private fun StrategyList(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    SavedFilter(savedOnly) { savedOnly = !savedOnly }
                     if (!BuildConfig.FIXTURE_ONLY) {
                         TextButton(onClick = refresh) {
                             Text(if (data.isSnapshot) "Check for updates" else "Refresh")
@@ -161,11 +170,9 @@ private fun StrategyList(
                     }
                 }
                 val search = query.trim()
-                val shown = remember(data, search) {
-                    data.entries.filter { row ->
-                        row.name.contains(search, ignoreCase = true) ||
-                            row.instrument.contains(search, ignoreCase = true)
-                    }
+                val shown = data.entries.filter { row ->
+                    (!savedOnly || saved.contains(strategyBookmarkId(tab, row.id))) &&
+                        (row.name.contains(search, ignoreCase = true) || row.instrument.contains(search, ignoreCase = true))
                 }
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -175,13 +182,19 @@ private fun StrategyList(
                 ) {
                     if (shown.isEmpty()) {
                         item {
-                            val message = if (data.entries.isEmpty()) "This library has no entries"
-                                else "No strategies match your search"
+                            val message = when {
+                                data.entries.isEmpty() -> "This library has no entries"
+                                savedOnly && search.isEmpty() -> "No bookmarked strategies yet"
+                                else -> "No strategies match your search"
+                            }
                             Text(message, Modifier.padding(vertical = 16.dp))
                         }
                     }
                     items(shown, key = { it.id }) { row ->
-                        StrategyCard(row, onOpen = { openEntry(row) })
+                        val changed = !data.isSnapshot && saved.signalChanged(
+                            strategyBookmarkId(tab, row.id), row.savedMark(data),
+                        )
+                        StrategyCard(row, changed, onOpen = { openEntry(row) })
                     }
                 }
             }
@@ -200,13 +213,13 @@ private fun PublishedSignal(entry: StrategyEntry) {
 }
 
 @Composable
-private fun StrategyCard(entry: StrategyEntry, onOpen: () -> Unit) {
+private fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: () -> Unit) {
     ResearchEntryCard(
         title = entry.name,
         badge = entry.highlightRank?.let { "Highlighted · #$it" },
         subtitle = listOfNotNull(entry.instrument, entry.family?.replace('_', ' ')).joinToString(" · "),
         summary = listOfNotNull(
-            entry.signalLabel,
+            if (signalChanged) "Signal changed: ${entry.signalLabel}" else entry.signalLabel,
             entry.selection?.sharpe?.let { "Sharpe ${number(it)}" },
             "View evidence →".takeIf { entry.chartPath != null },
         ).joinToString(" · "),
@@ -220,8 +233,15 @@ private fun StrategyDetail(
     library: StrategyLibrary,
     entry: StrategyEntry,
     repository: StrategyLibraryRepository,
+    saved: SavedItems,
+    chartBegan: Long?,
     onBack: () -> Unit,
 ) {
+    val bookmarkId = strategyBookmarkId(tab, entry.id)
+    val mark = entry.savedMark(library)
+    LaunchedEffect(bookmarkId, mark, library.isSnapshot) {
+        if (!library.isSnapshot) saved.markSeen(bookmarkId, mark)
+    }
     TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp)) {
         Text("‹  Strategy Library")
     }
@@ -246,13 +266,14 @@ private fun StrategyDetail(
                 Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
                 PublishedSignal(entry)
                 Text(sourceLabel(library), style = MaterialTheme.typography.bodySmall)
+                BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
             }
         }
         val chartPath = entry.chartPath
         if (chartPath != null) {
             item {
                 SectionTitle("Equity curve")
-                Chart(chartPath, entry, tab, library.isSnapshot, repository)
+                Chart(chartPath, entry, tab, library.isSnapshot, repository, chartBegan)
             }
         } else {
             item { Text("No equity curve is published for this entry", style = MaterialTheme.typography.bodyMedium) }
@@ -302,7 +323,9 @@ private fun Chart(
     tab: LibraryTab,
     isSnapshot: Boolean,
     repository: StrategyLibraryRepository,
+    began: Long?,
 ) {
+    val frame = firstChartFrame(began) { repository.reportChartFrame(tab, it) }
     var attempt by remember(path) { mutableIntStateOf(0) }
     val chartState = key(path, entry.pointsPath, entry.overviewPath, isSnapshot, attempt) {
         val state by produceState<LoadState<ChartContent>>(LoadState.Loading, repository) {
@@ -316,9 +339,7 @@ private fun Chart(
             value = if (series != null) {
                 LoadState.Ready(ChartContent.Points(series))
             } else try {
-                val bytes = withContext(Dispatchers.IO) { repository.loadChart(path, isSnapshot) }
-                val bitmap = withContext(Dispatchers.Default) { renderPublishedSvg(bytes) }
-                LoadState.Ready(ChartContent.Svg(bitmap))
+                LoadState.Ready(ChartContent.Svg(repository.charts.svg(path, isSnapshot)))
             } catch (_: IOException) {
                 LoadState.Failed
             } catch (_: SVGParseException) {
@@ -339,14 +360,16 @@ private fun Chart(
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
-        is LoadState.Ready -> when (val content = chartState.value) {
-            is ChartContent.Points -> {
-                val loadFull: (suspend () -> EquitySeries?)? = if (content.initial.isOverview) {
-                    { repository.loadEquitySeries(entry, tab, isSnapshot) }
-                } else null
-                EquityPlot(content.initial.series, entry.name, loadFull)
+        is LoadState.Ready -> Box(frame) {
+            when (val content = chartState.value) {
+                is ChartContent.Points -> {
+                    val loadFull: (suspend () -> EquitySeries?)? = if (content.initial.isOverview) {
+                        { repository.loadEquitySeries(entry, tab, isSnapshot) }
+                    } else null
+                    EquityPlot(content.initial.series, entry.name, loadFull)
+                }
+                is ChartContent.Svg -> PublishedSvgImage(content.bitmap, "${entry.name} equity curve")
             }
-            is ChartContent.Svg -> PublishedSvgImage(content.bitmap, "${entry.name} equity curve")
         }
     }
 }
@@ -379,3 +402,9 @@ private fun number(value: Double): String =
 
 internal fun percent(value: Double): String =
     NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }.format(value)
+
+
+private fun strategyBookmarkId(tab: LibraryTab, id: String): String = "library/${tab.timeframe}/$id"
+
+private fun StrategyEntry.savedMark(library: StrategyLibrary): SavedMark =
+    SavedMark(library.dataAsOf, signalLabel)

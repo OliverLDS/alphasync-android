@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ internal fun AlphaSyncApp(
     library: StrategyLibraryRepository,
     arena: ArenaRepository,
     research: ResearchRepository,
+    saved: SavedItems = remember { SavedItems() },
 ) {
     var destinationName by rememberSaveable { mutableStateOf(Destination.LIBRARY.name) }
     val destination = Destination.valueOf(destinationName)
@@ -71,9 +73,9 @@ internal fun AlphaSyncApp(
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
             state.SaveableStateProvider(destinationName) {
                 when (destination) {
-                    Destination.LIBRARY -> StrategyLibraryApp(library)
-                    Destination.ARENA -> ArenaScreen(arena)
-                    Destination.RESEARCH -> ResearchScreen(research)
+                    Destination.LIBRARY -> StrategyLibraryApp(library, saved)
+                    Destination.ARENA -> ArenaScreen(arena, saved)
+                    Destination.RESEARCH -> ResearchScreen(research, saved)
                 }
             }
         }

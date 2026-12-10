@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
             snapshot = bundled,
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
             chartCacheDirectory = File(cacheDir, "equity-points-v1"),
+            catalogCacheDirectory = File(cacheDir, "published-catalogs"),
             chartTiming = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
         )
         val research = ResearchRepository(
@@ -31,9 +32,17 @@ class MainActivity : ComponentActivity() {
             fixtureOnly = BuildConfig.FIXTURE_ONLY,
             cacheDirectory = File(cacheDir, "research-assets-v1"),
         )
+        val arena = ArenaRepository(
+            bundled = bundled,
+            published = if (BuildConfig.FIXTURE_ONLY) null else AssetSource(::readPublishedAsset),
+            catalogDirectory = File(cacheDir, "published-catalogs"),
+            chartDirectory = File(cacheDir, "arena-charts"),
+            timing = { if (BuildConfig.DEBUG) Log.d("AlphaSyncChart", it) },
+        )
+        val saved = SavedItems(getSharedPreferences("saved-alpha", MODE_PRIVATE))
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
-                AlphaSyncApp(repository, ArenaRepository(bundled), research)
+                AlphaSyncApp(repository, arena, research, saved)
             }
         }
     }

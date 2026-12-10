@@ -2,6 +2,7 @@ package com.alphasync.android
 
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,22 @@ class ArenaRepositoryTest {
             assertEquals(listOf("evaluated_1", "benchmark"), series.lines.map { it.role })
             assertEquals(listOf(98, 98), series.lines.map { it.points.size })
         }
+    }
+
+    @Test
+    fun refreshesPublishedMultiAssetDataThroughTheStablePath() {
+        val reads = mutableListOf<String>()
+        val source = AssetSource { path ->
+            reads += path
+            assets.read(ARENA_FIXTURE_PATH)
+        }
+        val repository = ArenaRepository(assets, published = source)
+        assertTrue(repository.catalog.current().isSnapshot)
+        assertEquals(emptyList<String>(), reads)
+        val live = repository.catalog.refresh()
+        assertFalse(live.isSnapshot)
+        assertEquals(listOf(ARENA_PUBLISHED_PATH), reads)
+        assertEquals(repository.catalog.current(), live)
     }
 
     @Test
