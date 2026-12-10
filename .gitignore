@@ -7,4 +7,5 @@ local.properties
 *.jks
 *.keystore
 .release-signing/
+/release-test-apks/
 .DS_Store

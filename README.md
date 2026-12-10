@@ -16,6 +16,14 @@ gradle --no-daemon -PfixtureOnly=true :app:testDebugUnitTest :app:assembleDebug
 
 The data date on the list describes the library’s snapshot. Strategy detail reports the last date in the chart separately from the completed seasons used for selection metrics.
 
+## Website beta install and update test
+
+Run **Android local-signing test kit** in GitHub Actions with two consecutive version codes. CI tests the app and prepares two aligned, unsigned APKs. It exercises signing with a disposable key. Download the kit to your Mac and copy the SHA-256 of `SHA256SUMS` from the **Include portable Java for the signing Mac** step.
+
+From a regular Terminal, run `./sign-release-test.command <manifest-sha256>`. The helper reads the release keystore password from your login Keychain and verifies both signed APKs against your release certificate. You can pass the downloaded ZIP or extracted folder as a second argument if it is outside Downloads. The signed files are in `release-test-apks/`.
+
+Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the same package, uninstall it first. Open AlphaSync and confirm the three destinations load. Then open **AlphaSync-update.apk** without uninstalling. Confirm Android offers an update, the version changes in **Settings → Apps → AlphaSync**, and all three destinations still open. Keep the signed APKs private until the install and update checks pass.
+
 ## Multi-asset Arena
 
 Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena uses bundled data while a stable public discovery endpoint is pending.
