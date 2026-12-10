@@ -1,0 +1,96 @@
+name: Android local-signing test kit
+
+'on':
+  push:
+    branches: [android-release-signing-test]
+  workflow_dispatch:
+    inputs:
+      first_version_code:
+        description: Initial install version code
+        type: number
+        default: 17
+      version:
+        description: Base version name for this test pair
+        type: string
+        default: '0.5.3'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Build the installation and update APKs
+        env:
+          FIRST_CODE: ${{ inputs.first_version_code || 17 }}
+          RELEASE_VERSION: ${{ inputs.version || '0.5.3' }}
+        run: |
+          [[ "$FIRST_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir AlphaSync-release-test-kit
+          build_apk() {
+            local test_name="$1" code="$2" name="$3"
+            shift 3
+            local apk="AlphaSync-release-test-kit/$test_name-unsigned.apk"
+            gradle --no-daemon -PbuildVersionCode="$code" -PbuildVersionName="$name" \
+              -PfixtureOnly=false "$@" :app:assembleRelease
+            "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+            unzip -tq "$apk"
+            "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/$test_name.txt"
+            head -n 1 "$RUNNER_TEMP/$test_name.txt"
+            grep -F "package: name='com.alphasync.android' versionCode='$code' versionName='$name'" "$RUNNER_TEMP/$test_name.txt"
+            if grep -q '^application-debuggable' "$RUNNER_TEMP/$test_name.txt"; then
+              exit 1
+            fi
+          }
+          build_apk install "$FIRST_CODE" "$RELEASE_VERSION-beta.1" :app:testDebugUnitTest
+          build_apk update "$((FIRST_CODE + 1))" "$RELEASE_VERSION-beta.2"
+          cp "$tools/lib/apksigner.jar" AlphaSync-release-test-kit/
+          # Exercise the same signing options with a disposable key in CI.
+          test_key="$RUNNER_TEMP/signing-test.p12"
+          keytool -genkeypair -noprompt -keystore "$test_key" -storetype PKCS12 \
+            -storepass throwaway -alias alphasync-release -keyalg RSA -keysize 3072 \
+            -validity 30 -dname CN=AlphaSync-CI
+          for test_name in install update; do
+            "$tools/apksigner" sign --ks "$test_key" --ks-type PKCS12 --ks-key-alias alphasync-release \
+              --ks-pass stdin --out "$RUNNER_TEMP/$test_name-signed.apk" \
+              "AlphaSync-release-test-kit/$test_name-unsigned.apk" <<< throwaway
+            "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/$test_name-signed.apk"
+          done
+      - name: Include portable Java for the signing Mac
+        run: |
+          cd AlphaSync-release-test-kit
+          curl --fail --silent --show-error --location --retry 3 \
+            https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture=x64\&image_type=jre\&os=mac\&vendor=eclipse \
+            --output "$RUNNER_TEMP/temurin.json"
+          url=$(jq -er '.[0].binary.package.link | select(startswith("https://github.com/adoptium/temurin17-binaries/releases/download/"))' "$RUNNER_TEMP/temurin.json")
+          checksum=$(jq -er '.[0].binary.package.checksum | select(test("^[a-f0-9]{64}$"))' "$RUNNER_TEMP/temurin.json")
+          curl --fail --silent --show-error --location --retry 3 "$url" --output temurin-macos-x64.tar.gz
+          printf '%s  %s\n' "$checksum" temurin-macos-x64.tar.gz | sha256sum --check
+          sha256sum install-unsigned.apk update-unsigned.apk apksigner.jar temurin-macos-x64.tar.gz > SHA256SUMS
+          sha256sum SHA256SUMS
+          cd ..
+          zip -q -0 -r AlphaSync-release-test-kit.zip AlphaSync-release-test-kit
+      - uses: actions/upload-artifact@v7
+        with:
+          path: AlphaSync-release-test-kit.zip
+          archive: false
+          if-no-files-found: error

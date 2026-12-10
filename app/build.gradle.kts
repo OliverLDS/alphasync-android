@@ -8,6 +8,8 @@ plugins {
 }
 
 val fixtureOnly = providers.gradleProperty("fixtureOnly").map(String::toBooleanStrict).orElse(false)
+val buildVersionCode = providers.gradleProperty("buildVersionCode").map(String::toInt).orElse(16)
+val buildVersionName = providers.gradleProperty("buildVersionName").orElse("0.5.2")
 val robolectricRuntime by configurations.creating {
     isCanBeConsumed = false
     isTransitive = false
@@ -21,8 +23,8 @@ android {
         applicationId = "com.alphasync.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.5.2"
+        versionCode = buildVersionCode.get()
+        versionName = buildVersionName.get()
         buildConfigField("boolean", "FIXTURE_ONLY", fixtureOnly.get().toString())
     }
 
