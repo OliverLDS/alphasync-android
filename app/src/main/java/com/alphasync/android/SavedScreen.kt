@@ -61,8 +61,8 @@ internal fun SavedScreen(
     val fourHour = savedGroup(keys, "library/4h/", "4H", library.catalog(LibraryTab.FOUR_HOUR), refresh,
         rows = StrategyLibrary::entries, id = StrategyEntry::id, notice = ::sourceLabel,
     ) { id, read, entry -> strategyRow(id, read, entry, LibraryTab.FOUR_HOUR, library, saved) }
-    val arenaGroup = savedGroup(keys, "arena/", "Arena", arena.catalog, refresh,
-        rows = ArenaSnapshot::competitors, id = ArenaCompetitor::id,
+    val arenaGroup = savedGroup(keys, "arena/", "AI Arena", arena.catalog, refresh,
+        rows = ArenaSnapshot::aiCompetitors, id = ArenaCompetitor::id,
         notice = { data, cached -> arenaSource(data, data.dataAsOf, cached) },
     ) { id, read, entry ->
         SavedRow(id, { open -> ArenaCard(read.value, entry, saved, open) }, { began, back ->
@@ -104,7 +104,7 @@ internal fun SavedScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (daily != null || fourHour != null) {
-                    item { SavedHeading("Library") }
+                    item { SavedHeading("Strategy") }
                     daily?.let { group(it, open) { refresh++ } }
                     fourHour?.let { group(it, open) { refresh++ } }
                 }

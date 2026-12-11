@@ -17,9 +17,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,65 +60,93 @@ internal sealed interface ChartContent {
     data class Svg(val bitmap: Bitmap) : ChartContent
 }
 
+private val LibraryTab.strategyLabel: String
+    get() = if (this == LibraryTab.DAILY) "1D" else label
+
+private data class StrategyListEntry(
+    val tab: LibraryTab,
+    val library: StrategyLibrary,
+    val entry: StrategyEntry,
+) {
+    val bookmarkId: String get() = strategyBookmarkId(tab, entry.id)
+}
+
 @Composable
 internal fun StrategyLibraryApp(
     repository: StrategyLibraryRepository,
     saved: SavedItems = remember { SavedItems() },
 ) {
-    var tabName by rememberSaveable { mutableStateOf(LibraryTab.DAILY.name) }
-    val tab = LibraryTab.valueOf(tabName)
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openEntry by remember { mutableStateOf<StrategyListEntry?>(null) }
     val savedLists = rememberSaveableStateHolder()
-    var attempt by remember(tab) { mutableIntStateOf(0) }
+    var dailyAttempt by remember { mutableIntStateOf(0) }
+    var fourHourAttempt by remember { mutableIntStateOf(0) }
     var chartBegan by remember { mutableStateOf<Long?>(null) }
-    val libraryState = key(tab) {
-        val state by rememberCatalogState(repository.catalog(tab), attempt)
-        state
+    val daily by rememberCatalogState(repository.catalog(LibraryTab.DAILY), dailyAttempt)
+    val fourHour by rememberCatalogState(repository.catalog(LibraryTab.FOUR_HOUR), fourHourAttempt)
+    val states = mapOf(LibraryTab.DAILY to daily, LibraryTab.FOUR_HOUR to fourHour)
+    val entries = remember(daily, fourHour) {
+        states.flatMap { (tab, state) ->
+            val library = (state as? LoadState.Ready)?.value ?: return@flatMap emptyList()
+            library.entries.map { StrategyListEntry(tab, library, it) }
+        }.sortedWith(
+            compareBy<StrategyListEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.entry.name }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.entry.instrument }
+                .thenBy { it.bookmarkId },
+        )
     }
 
-    val library = (libraryState as? LoadState.Ready)?.value
-    var openCatalog by remember { mutableStateOf<StrategyLibrary?>(null) }
-    val detailLibrary = openCatalog ?: library
-    val entry = detailLibrary?.entries?.find { it.id == selectedId }
+    val detail = openEntry ?: entries.find { it.bookmarkId == selectedId }
     val close = {
         selectedId = null
-        openCatalog = null
+        openEntry = null
+        chartBegan = null
     }
-    val warmEntries = library?.takeUnless { it.isSnapshot }?.entries.orEmpty()
-        .filter { it.overviewPath != null && saved.contains(strategyBookmarkId(tab, it.id)) }.take(2)
-    LaunchedEffect(tab, warmEntries) {
+    val warmEntries = entries.asSequence()
+        .filter { !it.library.isSnapshot && it.entry.overviewPath != null && saved.contains(it.bookmarkId) }
+        .take(2)
+        .map { it.tab to it.entry }
+        .toList()
+    LaunchedEffect(repository, selectedId, warmEntries) {
         if (selectedId == null && warmEntries.isNotEmpty()) {
             delay(500)
-            for (candidate in warmEntries) repository.warmOverview(candidate, tab)
+            for ((tab, entry) in warmEntries) repository.warmOverview(entry, tab)
         }
     }
     BackHandler(enabled = selectedId != null, onBack = close)
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         val modifier = Modifier.padding(insets)
-        if (detailLibrary != null && entry != null) {
-            Column(modifier.fillMaxSize()) {
-                StrategyDetail(
-                    tab, detailLibrary, entry, repository, saved, chartBegan,
-                    lastRefreshFailed = (libraryState as? LoadState.Ready)?.lastRefreshFailed == true,
-                    onBack = close,
-                )
+        if (detail != null) {
+            key(detail.bookmarkId) {
+                Column(modifier.fillMaxSize()) {
+                    StrategyDetail(
+                        detail.tab, detail.library, detail.entry, repository, saved, chartBegan,
+                        lastRefreshFailed = (states[detail.tab] as? LoadState.Ready)?.lastRefreshFailed == true,
+                        onBack = close,
+                    )
+                }
             }
         } else {
-            savedLists.SaveableStateProvider("LIBRARY:$tabName") {
+            savedLists.SaveableStateProvider("strategy-list") {
                 StrategyList(
                     modifier,
-                    tab,
-                    libraryState,
+                    states,
+                    entries,
                     saved,
-                    changeTab = {
-                        close()
-                        tabName = it.name
+                    refresh = {
+                        dailyAttempt++
+                        fourHourAttempt++
                     },
-                    refresh = { attempt++ },
+                    retry = { tab ->
+                        when (tab) {
+                            LibraryTab.DAILY -> dailyAttempt++
+                            LibraryTab.FOUR_HOUR -> fourHourAttempt++
+                        }
+                    },
                     openEntry = {
                         chartBegan = System.nanoTime()
-                        openCatalog = library
-                        selectedId = it.id
+                        openEntry = it
+                        selectedId = it.bookmarkId
                     },
                 )
             }
@@ -132,75 +157,74 @@ internal fun StrategyLibraryApp(
 @Composable
 private fun StrategyList(
     modifier: Modifier,
-    tab: LibraryTab,
-    libraryState: LoadState<StrategyLibrary>,
+    states: Map<LibraryTab, LoadState<StrategyLibrary>>,
+    entries: List<StrategyListEntry>,
     saved: SavedItems,
-    changeTab: (LibraryTab) -> Unit,
     refresh: () -> Unit,
-    openEntry: (StrategyEntry) -> Unit,
+    retry: (LibraryTab) -> Unit,
+    openEntry: (StrategyListEntry) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val refreshState = when {
+        states.values.all { it is LoadState.Failed } -> LoadState.Failed
+        states.values.any { it is LoadState.Loading } -> LoadState.Loading
+        else -> LoadState.Ready(Unit, refreshing = states.values.any { it is LoadState.Ready && it.refreshing })
+    }
+    val terms = query.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+    val shown = entries.filter { (tab, _, entry) ->
+        val searchable = "${entry.name} ${entry.instrument} ${tab.strategyLabel}"
+        terms.all { searchable.contains(it, ignoreCase = true) }
+    }
     Column(modifier.fillMaxSize()) {
-        ResearchHeading("Strategy Library", action = {
-            RefreshButton("Library", libraryState, refresh)
-        }) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                LibraryTab.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = tab == option,
-                        onClick = { changeTab(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, LibraryTab.entries.size),
-                        label = { Text(option.label) },
+        ResearchHeading("Strategy", action = { RefreshButton("Strategy", refreshState, refresh) })
+        OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                listState.requestScrollToItem(0)
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            label = { Text("Search", maxLines = 1) },
+            leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
+            singleLine = true,
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            state = listState,
+            contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item("sources") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((tab, state) in states) {
+                        when (state) {
+                            LoadState.Loading -> LoadingIndicator("Loading ${tab.strategyLabel} strategies")
+                            LoadState.Failed -> RetryMessage("${tab.strategyLabel} strategies unavailable") { retry(tab) }
+                            is LoadState.Ready -> Text(
+                                "${tab.strategyLabel} · ${sourceLabel(state.value, state.lastRefreshFailed)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            if (shown.isEmpty() && states.values.any { it is LoadState.Ready } &&
+                states.values.none { it is LoadState.Loading || (it is LoadState.Ready && it.refreshing) }
+            ) {
+                item {
+                    Text(
+                        if (terms.isEmpty()) "No strategies are published" else "No strategies match your search",
+                        Modifier.padding(vertical = 16.dp),
                     )
                 }
             }
-        }
-        when (libraryState) {
-            LoadState.Loading -> LoadingIndicator("Loading ${tab.label} library")
-            LoadState.Failed -> RetryMessage("Strategy Library could not be loaded", refresh)
-            is LoadState.Ready -> {
-                val data = libraryState.value
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    label = { Text("Search", maxLines = 1) },
-                    leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
-                    singleLine = true,
+            items(shown, key = { it.bookmarkId }) { row ->
+                val changed = !row.library.isSnapshot && saved.signalChanged(
+                    row.bookmarkId, row.entry.savedMark(row.library),
                 )
-                Text(
-                    sourceLabel(data, libraryState.lastRefreshFailed),
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val search = query.trim()
-                val shown = data.entries.filter { row ->
-                    row.name.contains(search, ignoreCase = true) || row.instrument.contains(search, ignoreCase = true)
-                }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    state = listState,
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (shown.isEmpty()) {
-                        item {
-                            val message = when {
-                                data.entries.isEmpty() -> "This library has no entries"
-                                else -> "No strategies match your search"
-                            }
-                            Text(message, Modifier.padding(vertical = 16.dp))
-                        }
-                    }
-                    items(shown, key = { it.id }) { row ->
-                        val changed = !data.isSnapshot && saved.signalChanged(
-                            strategyBookmarkId(tab, row.id), row.savedMark(data),
-                        )
-                        StrategyCard(row, changed, onOpen = { openEntry(row) })
-                    }
-                }
+                StrategyCard(row.entry, changed, row.tab.strategyLabel) { openEntry(row) }
             }
         }
     }
@@ -217,10 +241,19 @@ private fun PublishedSignal(entry: StrategyEntry) {
 }
 
 @Composable
-internal fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: () -> Unit) {
+internal fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: () -> Unit) =
+    StrategyCard(entry, signalChanged, timeframeLabel = null, onOpen = onOpen)
+
+@Composable
+private fun StrategyCard(
+    entry: StrategyEntry,
+    signalChanged: Boolean,
+    timeframeLabel: String?,
+    onOpen: () -> Unit,
+) {
     ResearchEntryCard(
         title = entry.name,
-        badge = entry.highlightRank?.let { "Highlighted · #$it" },
+        badge = timeframeLabel,
         subtitle = listOfNotNull(entry.instrument, entry.family?.replace('_', ' ')).joinToString(" · "),
         summary = listOfNotNull(
             if (signalChanged) "Signal changed: ${entry.signalLabel}" else entry.signalLabel,
@@ -240,7 +273,7 @@ internal fun StrategyDetail(
     saved: SavedItems,
     chartBegan: Long?,
     lastRefreshFailed: Boolean,
-    backLabel: String = "‹  Strategy Library",
+    backLabel: String = "‹  Strategy",
     onBack: () -> Unit,
 ) {
     val bookmarkId = strategyBookmarkId(tab, entry.id)
@@ -261,7 +294,7 @@ internal fun StrategyDetail(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    entry.highlightRank?.let { "${tab.label} · Highlighted #$it" } ?: tab.label,
+                    "${tab.strategyLabel} · Backtested",
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -359,11 +392,9 @@ private fun Chart(
     val chartDate = points?.initial?.series?.end?.let { end ->
         Instant.ofEpochSecond(end).atOffset(ZoneOffset.UTC).toLocalDate().toString()
     } ?: entry.chartDataAsOf
-    Text(
-        chartDate?.let { "Historical simulation · Chart through $it" } ?: "Historical simulation",
-        Modifier.padding(bottom = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
-    )
+    if (chartDate != null) {
+        Text("Chart · $chartDate", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
+    }
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
@@ -400,11 +431,11 @@ internal fun RetryMessage(message: String, onRetry: () -> Unit) {
 }
 
 internal fun sourceLabel(library: StrategyLibrary, lastRefreshFailed: Boolean = false): String {
-    val date = "Data through ${library.dataAsOf}"
+    val date = library.dataAsOf
     return when {
         library.isSnapshot -> "Bundled snapshot · $date"
         lastRefreshFailed -> "Cached data · $date"
-        else -> date
+        else -> "Data · $date"
     }
 }
 

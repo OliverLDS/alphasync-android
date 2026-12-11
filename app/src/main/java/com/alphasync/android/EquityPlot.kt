@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,14 +68,15 @@ internal fun EquityPlot(
     series: EquitySeries,
     title: String,
     loadFull: (suspend () -> EquitySeries?)? = null,
+    dashBenchmark: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PlotLegend(series) }
+            Box(Modifier.weight(1f)) { PlotLegend(series, dashBenchmark) }
             FullscreenButton(expanded = false) { expanded = true }
         }
-        PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp))
+        PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp), dashBenchmark = dashBenchmark)
     }
     if (expanded) {
         Dialog(
@@ -108,7 +110,7 @@ internal fun EquityPlot(
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         FullscreenButton(expanded = true) { expanded = false }
                     }
-                    PlotLegend(expandedSeries)
+                    PlotLegend(expandedSeries, dashBenchmark)
                     PlotWithAxes(
                         expandedSeries,
                         window,
@@ -120,6 +122,7 @@ internal fun EquityPlot(
                                 }
                             }
                         },
+                        dashBenchmark = dashBenchmark,
                     )
                     when (full) {
                         FullChart.Loading -> Text("Loading full detail…", style = MaterialTheme.typography.bodySmall)
@@ -193,12 +196,17 @@ internal data class ChartWindow(val start: Float = 0f, val length: Float = 1f) {
 }
 
 @Composable
-private fun PlotLegend(series: EquitySeries) {
+private fun PlotLegend(series: EquitySeries, dashBenchmark: Boolean) {
     Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (line in series.lines) {
             val strategy = line.role == "evaluated_1"
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.width(18.dp).height(3.dp).background(lineColor(strategy)))
+                val color = lineColor(strategy)
+                Canvas(Modifier.width(18.dp).height(3.dp)) {
+                    val y = size.height / 2
+                    drawLine(color, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(),
+                        pathEffect = if (!strategy && dashBenchmark) benchmarkDash() else null)
+                }
                 Text(
                     if (strategy) "Strategy" else line.label.substringAfterLast(" | "),
                     style = MaterialTheme.typography.labelMedium,
@@ -218,6 +226,7 @@ private fun PlotWithAxes(
     window: ChartWindow,
     modifier: Modifier,
     plotGesture: Modifier = Modifier,
+    dashBenchmark: Boolean = false,
 ) {
     val low = if (series.low == series.high) series.low * 0.95 else series.low
     val high = if (series.low == series.high) series.high * 1.05 else series.high
@@ -279,6 +288,7 @@ private fun PlotWithAxes(
                             Log.d("AlphaSyncChart", "path_prepare_ms=${(System.nanoTime() - started) / 1_000_000}")
                         }
                         val curveStroke = Stroke(2.dp.toPx())
+                        val benchmarkStroke = if (dashBenchmark) Stroke(2.dp.toPx(), pathEffect = benchmarkDash()) else curveStroke
                         onDrawBehind {
                             repeat(4) { index ->
                                 val y = index * size.height / 3
@@ -286,8 +296,9 @@ private fun PlotWithAxes(
                             }
                             clipRect {
                                 paths.asReversed().forEachIndexed { index, path ->
-                                    val color = if (index == paths.lastIndex) strategyColor else benchmarkColor
-                                    drawPath(path, color, style = curveStroke)
+                                    val isStrategy = index == paths.lastIndex
+                                    drawPath(path, if (isStrategy) strategyColor else benchmarkColor,
+                                        style = if (isStrategy) curveStroke else benchmarkStroke)
                                 }
                             }
                         }
@@ -300,3 +311,6 @@ private fun PlotWithAxes(
         }
     }
 }
+
+private fun androidx.compose.ui.unit.Density.benchmarkDash(): PathEffect =
+    PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))

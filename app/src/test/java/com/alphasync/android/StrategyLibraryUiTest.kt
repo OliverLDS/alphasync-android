@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import java.io.IOException
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +58,7 @@ class StrategyLibraryUiTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun libraryShowsSignalsAndSeparatesChartCoverageFromSelectionSeasons() {
+    fun strategySearchCombinesTimeframesAndKeepsChartCoverageSeparateFromSelectionSeasons() {
         val reads = ConcurrentLinkedQueue<String>()
         val repository = StrategyLibraryRepository(
             published = AssetSource { error("Expected the bundled snapshot") },
@@ -69,37 +70,57 @@ class StrategyLibraryUiTest {
             },
             fixtureOnly = true,
         )
-        compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
-        awaitText("Bundled snapshot · Data through 2026-12-04")
-        compose.onNodeWithText("Strategy Library").assertIsDisplayed()
+        val saved = SavedItems()
+        compose.setContent { MaterialTheme { StrategyLibraryApp(repository, saved) } }
+        awaitText("1D · Bundled snapshot · 2026-12-04")
+        awaitText("4H · Bundled snapshot · 2026-12-06")
+        compose.onNodeWithText("Strategy").assertIsDisplayed()
         compose.onNodeWithText("Monitor").assertDoesNotExist()
-        compose.onNode(hasSetTextAction()).performTextInput("TLT")
-        val tltRow = hasClickAction() and hasText("TLT", substring = true) and hasText("Buy-and-Hold")
+        compose.onNodeWithText("Highlighted", substring = true).assertDoesNotExist()
+        val search = compose.onNode(hasSetTextAction())
+        val list = compose.onNode(hasScrollAction())
+        val tltRow = hasClickAction() and hasText("TLT", substring = true) and
+            hasText("Buy-and-Hold") and hasText("1D")
+        val solRow = hasClickAction() and hasText("SOL/USDT-PERP", substring = true) and
+            hasText("Buy-and-Hold") and hasText("4H")
+        search.performTextInput("Buy-and-Hold")
+        list.performScrollToNode(solRow)
+        compose.onNode(solRow).assertIsDisplayed()
+        list.performScrollToNode(tltRow)
         compose.onNode(tltRow).performClick()
+        compose.onNodeWithText("1D · Backtested").assertIsDisplayed()
         compose.onNodeWithText("Current signal · Long").assertIsDisplayed()
         compose.onNodeWithText("No equity curve is published for this entry").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Bookmark").assertIsOff().performClick()
 
-        compose.onNodeWithText("‹  Strategy Library").performClick()
+        compose.onNodeWithText("‹  Strategy").performClick()
         compose.onNode(tltRow).assertIsDisplayed()
-        val search = compose.onNode(hasSetTextAction())
+        search.performTextClearance()
+        search.performTextInput("multi-asset portfolio")
+        val portfolio = hasClickAction() and hasText("Equal Weight Rebalance") and hasText("1D")
+        list.performScrollToNode(portfolio)
+        compose.onNode(portfolio).assertIsDisplayed()
         search.performTextClearance()
         search.performTextInput("GLD")
         compose.onNode(hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")).performClick()
-        awaitText("Historical simulation · Chart through 2025-12-31")
+        awaitText("Chart · 2025-12-31")
+        compose.onNodeWithText("Historical simulation", substring = true).assertDoesNotExist()
         assertSelectionMetrics()
 
-        compose.onNodeWithText("‹  Strategy Library").performClick()
-        compose.onNodeWithText("4H").performClick()
-        awaitText("Bundled snapshot · Data through 2026-12-06")
+        compose.onNodeWithText("‹  Strategy").performClick()
+        search.performTextClearance()
+        search.performTextInput("ETH 4H")
         compose.onNode(
-            hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
+            hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and
+                hasText("Adaptive Momentum") and hasText("4H")
         ).performClick()
         compose.waitUntil(timeoutMillis = 15_000) {
             compose.onAllNodesWithContentDescription("Expand chart").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("4H · Backtested").assertIsDisplayed()
         compose.onNodeWithText("Current signal · Flat").assertIsDisplayed()
         compose.onNodeWithText("Equity multiple").assertIsDisplayed()
-        compose.onNodeWithText("Historical simulation · Chart through 2026-12-06").assertIsDisplayed()
+        compose.onNodeWithText("Chart · 2026-12-06").assertIsDisplayed()
 
         fun fetchedFullChart() = reads.any {
             "/curve-points/v1/adaptive-momentum-crypto-perpetual-eth-usdt-" in it
@@ -112,11 +133,47 @@ class StrategyLibraryUiTest {
         compose.waitUntil(timeoutMillis = 15_000) { fetchedFullChart() }
         compose.onNodeWithContentDescription("Exit fullscreen").assertHasClickAction().performClick()
         compose.onNodeWithText("Zoom in").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Bookmark").assertIsOff().performClick()
+        compose.runOnIdle {
+            assertEquals(
+                setOf("library/1d/buy_hold--tlt", "library/4h/adaptive_momentum--crypto.perpetual.eth-usdt"),
+                saved.keys,
+            )
+        }
         assertSelectionMetrics()
     }
 
     @Test
+    fun fourHourSearchAndDetailStayAvailableWhenDailyCannotLoad() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val repository = StrategyLibraryRepository(
+            published = AssetSource { path ->
+                reads.add(path)
+                if (path == DAILY_POINTER_PATH) throw IOException("Daily unavailable")
+                readFixture(path)
+            },
+            snapshot = AssetSource { path ->
+                if (path == DAILY_POINTER_PATH) throw IOException("No Daily snapshot")
+                readFixture(path)
+            },
+        )
+        compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
+        awaitText("1D strategies unavailable")
+        awaitText("4H · Data · 2026-12-06")
+        compose.onNodeWithText("Retry").performClick()
+        compose.waitUntil(timeoutMillis = 15_000) { reads.count { it == DAILY_POINTER_PATH } >= 2 }
+        assertEquals(1, reads.count { it == FOUR_HOUR_PATH })
+        compose.onNode(hasSetTextAction()).performTextInput("ETH 4H")
+        compose.onNode(
+            hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
+        ).performClick()
+        awaitText("Chart · 2026-12-06")
+        compose.onNodeWithText("Data · 2026-12-06").assertIsDisplayed()
+    }
+
+    @Test
     fun reopensARecentlyViewedPublishedChartAfterNetworkGoesOffline() {
+        assumeFalse(BuildConfig.FIXTURE_ONLY)
         val offline = AtomicBoolean()
         val reads = ConcurrentLinkedQueue<String>()
         val offlineReads = ConcurrentLinkedQueue<String>()
@@ -130,22 +187,22 @@ class StrategyLibraryUiTest {
         }
         val repository = StrategyLibraryRepository(published = published, snapshot = AssetSource(::readFixture))
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
-        compose.onNodeWithText("4H").performClick()
-        val publishedDate = "Data through 2026-12-06"
-        awaitText(publishedDate)
+        awaitText("1D · Data · 2026-12-04")
+        awaitText("4H · Data · 2026-12-06")
         val chart = hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         compose.onNode(chart).performClick()
         awaitText("Equity multiple")
         assertEquals(1, reads.count { "/curve-overviews/" in it })
 
         offline.set(true)
-        compose.onNodeWithText("‹  Strategy Library").performClick()
-        val retained = repository.catalog(LibraryTab.FOUR_HOUR).refresh(force = true)
-        assertFalse(retained.isSnapshot)
-        assertEquals(listOf(FOUR_HOUR_PATH), offlineReads.toList())
-        compose.onNodeWithText(publishedDate).assertIsDisplayed()
+        compose.onNodeWithText("‹  Strategy").performClick()
+        compose.onNodeWithContentDescription("Refresh Strategy").performClick()
+        awaitText("1D · Cached data · 2026-12-04")
+        awaitText("4H · Cached data · 2026-12-06")
+        assertEquals(setOf(DAILY_POINTER_PATH, FOUR_HOUR_PATH), offlineReads.toSet())
         compose.onNode(chart).performClick()
         awaitText("Equity multiple")
+        compose.onNodeWithText("Cached data · 2026-12-06").assertIsDisplayed()
         assertEquals(1, reads.count { "/curve-overviews/" in it })
         assertFalse(offlineReads.any { "/curve-" in it || "/equity-curves/" in it })
     }
@@ -160,19 +217,20 @@ class StrategyLibraryUiTest {
         )
         val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
         compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
-        compose.onNodeWithText("Arena").performClick()
-        awaitText("Equal Weight")
-        compose.onNodeWithText("Multi-asset Arena").assertIsDisplayed()
+        compose.onNode(hasText("AI Arena") and hasClickAction()).performClick()
+        awaitText("ChatGPT Risk Aware")
+        compose.onNode(hasText("AI Arena") and heading).assertIsDisplayed()
         compose.onNodeWithText("Bundled snapshot · Data through 2026-12-07").assertIsDisplayed()
-        compose.onNode(hasClickAction() and hasText("Season rank · #1") and hasText("Equal Weight")).performClick()
+        compose.onNodeWithText("Equal Weight").assertDoesNotExist()
+        compose.onNode(hasClickAction() and hasText("Season rank · #1") and hasText("ChatGPT Risk Aware")).performClick()
         awaitText("Equity multiple")
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand chart").performClick()
         compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
-        compose.onNodeWithText("‹  Multi-asset Arena").performClick()
-        compose.onNodeWithText("Equal Weight").assertIsDisplayed()
-        compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Strategy Library").assertIsDisplayed()
+        compose.onNodeWithText("‹  AI Arena").performClick()
+        compose.onNodeWithText("ChatGPT Risk Aware").assertIsDisplayed()
+        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
+        compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
     }
 
     @Test
@@ -182,10 +240,10 @@ class StrategyLibraryUiTest {
             readFixture(path)
         })
         compose.setContent { MaterialTheme { ArenaScreen(repository) } }
-        awaitText("Equal Weight")
-        compose.onNodeWithText("Equal Weight").performClick()
+        awaitText("ChatGPT Risk Aware")
+        compose.onNodeWithText("ChatGPT Risk Aware").performClick()
         awaitText("Published SVG chart")
-        compose.onNodeWithContentDescription("Equal Weight equity curve").assertIsDisplayed()
+        compose.onNodeWithContentDescription("ChatGPT Risk Aware equity curve").assertIsDisplayed()
         compose.onNodeWithText("Equity multiple").assertDoesNotExist()
     }
 
@@ -202,11 +260,11 @@ class StrategyLibraryUiTest {
             }
         }
 
-        compose.onNodeWithText("Library").assertIsSelected()
-        for (label in listOf("Library", "Arena", "Research", "Saved")) {
-            compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
+        compose.onNode(hasText("Strategy") and hasClickAction()).assertIsSelected()
+        for (label in listOf("Strategy", "AI Arena", "Research", "Saved")) {
+            compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed()
             val layouts = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(label, useUnmergedTree = true)
+            compose.onNode(hasText(label) and !heading, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
             assertEquals(label, 1, layout.lineCount)
@@ -299,24 +357,25 @@ class StrategyLibraryUiTest {
             val first = library.load(tab).entries.first()
             seeded.toggle(strategyBookmarkId(tab, first.id), SavedMark("2026-12-06"))
         }
-        seeded.toggle(arenaBookmarkId(arena.load().competitors.first().id), SavedMark("2026-12-07"))
+        seeded.toggle(arenaBookmarkId(arena.load().aiCompetitors.first().id), SavedMark("2026-12-07"))
         seeded.toggle(researchBookmarkId(research.load().entries.first().id), SavedMark("2026-10-01"))
         compose.setContent { MaterialTheme { AlphaSyncApp(library, arena, research, SavedItems(preferences)) } }
 
         compose.onNodeWithText("Saved").performClick()
-        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        compose.onNode(hasText("Library") and heading).assertIsDisplayed()
+        compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
         compose.onNode(hasText("Daily") and heading).assertExists()
         compose.onNode(hasText("4H") and heading).assertExists()
         val list = compose.onNode(hasScrollAction())
-        list.performScrollToNode(hasText("Equal Weight"))
-        compose.onNode(hasText("Equal Weight") and hasClickAction()).performClick()
+        list.performScrollToNode(hasText("AI Arena") and heading)
+        compose.onNode(hasText("AI Arena") and heading).assertIsDisplayed()
+        list.performScrollToNode(hasText("ChatGPT Risk Aware"))
+        compose.onNode(hasText("ChatGPT Risk Aware") and hasClickAction()).performClick()
         awaitText("‹  Saved")
         compose.onNodeWithContentDescription("About Arena competitor").assertHasClickAction().performClick()
         compose.onNode(hasText("Competitor") and heading).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        awaitText("Equal Weight")
+        awaitText("ChatGPT Risk Aware")
         list.performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNode(hasText("Research") and heading).assertExists()
         compose.onNodeWithText("Inflation and Labor Dashboard").assertIsDisplayed()
@@ -324,12 +383,13 @@ class StrategyLibraryUiTest {
 
     @Test
     fun sharedRefreshIconsAreLabeledAndHave48DpTargets() {
+        assumeFalse(BuildConfig.FIXTURE_ONLY)
         val bundled = AssetSource(::readFixture)
         val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
         val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
         compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
-        for (name in listOf("Library", "Arena", "Research")) {
-            if (name != "Library") compose.onNodeWithText(name).performClick()
+        for (name in listOf("Strategy", "AI Arena", "Research")) {
+            if (name != "Strategy") compose.onNode(hasText(name) and hasClickAction()).performClick()
             val label = "Refresh $name"
             compose.waitUntil(timeoutMillis = 15_000) {
                 compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
@@ -350,7 +410,7 @@ class StrategyLibraryUiTest {
                 MaterialTheme { StrategyLibraryApp(repository) }
             }
         }
-        awaitText("Bundled snapshot · Data through 2026-12-04")
+        awaitText("1D · Bundled snapshot · 2026-12-04")
         compose.onNodeWithText("Search").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("GLD")
         val row = hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")
@@ -366,7 +426,6 @@ class StrategyLibraryUiTest {
         }
         about.performClick()
         awaitText("About")
-        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         val sheet = compose.onNodeWithTag("strategy-about-content")
         compose.onNode(hasText("Strategy") and heading).assertExists()
         compose.onNodeWithText("No published strategy summary.").assertExists()
@@ -381,6 +440,8 @@ class StrategyLibraryUiTest {
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
         checkNotNull(javaClass.getResourceAsStream("/$name"))
     }
+
+    private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     private fun assertSelectionMetrics() {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Observations"))

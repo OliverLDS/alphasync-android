@@ -1,6 +1,8 @@
 package com.alphasync.android
 
 import org.json.JSONException
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -81,5 +83,51 @@ class ArenaRepositoryTest {
         val payload = assets.read(ARENA_FIXTURE_PATH).decodeToString()
             .replace("/releases/arena-fixture/equity-curves/", "/releases/different/equity-curves/")
         assertThrows(JSONException::class.java) { parseArena(payload) }
+    }
+
+    @Test
+    fun aiPlayersKeepTheirPublishedPassiveBenchmarkAndUseAiOnlyRanks() {
+        val arena = ArenaRepository(assets).load()
+        assertEquals(listOf("chatgpt-project--risk-aware", "chatgpt-project--macro-balanced"),
+            arena.aiCompetitors.map { it.id })
+        assertEquals(listOf(1, 2), arena.aiCompetitors.map { arena.aiSeasonRank(it.id) })
+        for (player in arena.aiCompetitors) {
+            val bytes = assets.read(checkNotNull(player.pointsPath))
+            val benchmark = parseEquitySeries(bytes, player.id, "1d").lines.single { it.role == "benchmark" }
+            assertTrue(benchmark.label.endsWith("Passive Equal-Dollar Buy-and-Hold"))
+        }
+    }
+
+    @Test
+    fun holdingsRetainSignedWeightsAndIncludeFlatInstrumentsFromTheSameRelease() {
+        val root = JSONObject(assets.read(ARENA_FIXTURE_PATH).decodeToString())
+        root.put("assets", JSONArray("""
+            [
+              {"symbol":"SPY","canonical_symbol":"SPY","asset_class":"equity"},
+              {"symbol":"EURUSD=X","canonical_symbol":"EUR/USD","asset_class":"foreign_exchange"},
+              {"symbol":"TLT","canonical_symbol":"TLT","asset_class":"fixed_income"}
+            ]
+        """.trimIndent()))
+        val rows = root.getJSONArray("competitors")
+        val player = (0 until rows.length()).map { rows.getJSONObject(it) }
+            .single { it.getString("id") == "chatgpt-project--risk-aware" }
+        player.put("current_positions", JSONArray("""
+            [{"symbol":"SPY","weight":-0.112},{"symbol":"EURUSD=X","weight":0.054}]
+        """.trimIndent()))
+
+        val arena = parseArena(root.toString())
+        assertEquals(listOf("SPY", "EUR/USD", "TLT"),
+            arena.holdingsFor(arena.aiCompetitors.first())?.map { it.asset.label })
+        assertEquals(listOf(-0.112, 0.054, 0.0),
+            arena.holdingsFor(arena.aiCompetitors.first())?.map { it.weight })
+        assertEquals(null, arena.holdingsFor(arena.aiCompetitors.last()))
+
+        player.put("current_positions", JSONArray())
+        val flat = parseArena(root.toString())
+        assertEquals(listOf(0.0, 0.0, 0.0), flat.holdingsFor(flat.aiCompetitors.first())?.map { it.weight })
+
+        player.put("current_positions", JSONArray("""[{"symbol":"SPY","weight":"0"}]"""))
+        val invalid = parseArena(root.toString())
+        assertEquals(null, invalid.holdingsFor(invalid.aiCompetitors.first()))
     }
 }

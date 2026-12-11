@@ -43,7 +43,7 @@ internal fun ArenaScreen(
     val snapshot = (state as? LoadState.Ready)?.value
     var openCatalog by remember { mutableStateOf<ArenaSnapshot?>(null) }
     val detail = openCatalog ?: snapshot
-    val competitor = detail?.competitors?.find { it.id == selectedId }
+    val competitor = detail?.aiCompetitors?.find { it.id == selectedId }
     val close = {
         selectedId = null
         openCatalog = null
@@ -54,8 +54,8 @@ internal fun ArenaScreen(
             lastRefreshFailed = (state as? LoadState.Ready)?.lastRefreshFailed == true, back = close)
     } else {
         Column(Modifier.fillMaxSize()) {
-            ResearchHeading("Multi-asset Arena", action = {
-                RefreshButton("Arena", state) { attempt++ }
+            ResearchHeading("AI Arena", action = {
+                RefreshButton("AI Arena", state) { attempt++ }
             })
             if (snapshot != null) {
                 Column(
@@ -80,8 +80,8 @@ internal fun ArenaScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val data = result.value
-                    if (data.competitors.isEmpty()) item { Text("No competitors are published for this season") }
-                    items(data.competitors, key = { it.id }) { row ->
+                    if (data.aiCompetitors.isEmpty()) item { Text("No AI players are published for this season") }
+                    items(data.aiCompetitors, key = { it.id }) { row ->
                         ArenaCard(data, row, saved) {
                             chartBegan = System.nanoTime()
                             openCatalog = data
@@ -106,8 +106,8 @@ internal fun ArenaCard(snapshot: ArenaSnapshot, row: ArenaCompetitor, saved: Sav
     }
     ResearchEntryCard(
         title = row.name,
-        badge = row.seasonRank?.let { "Season rank · #$it" } ?: "Unranked",
-        subtitle = row.typeLabel,
+        badge = snapshot.aiSeasonRank(row.id)?.let { "Season rank · #$it" } ?: "Unranked",
+        subtitle = "",
         summary = listOfNotNull(
             row.seasonReturn?.let { "Season return ${percent(it)}" },
             row.maxDrawdown?.let { "Drawdown ${percent(it)}" },
@@ -126,7 +126,7 @@ internal fun ArenaDetail(
     saved: SavedItems,
     chartBegan: Long?,
     lastRefreshFailed: Boolean = false,
-    backLabel: String = "‹  Multi-asset Arena",
+    backLabel: String = "‹  AI Arena",
     back: () -> Unit,
 ) {
     val bookmarkId = arenaBookmarkId(competitor.id)
@@ -144,10 +144,11 @@ internal fun ArenaDetail(
                 AboutSection("Competitor", competitor.name) { Text(competitor.typeLabel) }
             }
             item {
-                AboutSection("Arena", seasonLabel(snapshot)) {
+                AboutSection("AI Arena", seasonLabel(snapshot)) {
                     Text("Paper simulation")
                     Text("Season started ${snapshot.startedOn}")
                     Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed))
+                    Text("Benchmark: passive equal-dollar buy-and-hold.")
                 }
             }
         }
@@ -158,7 +159,7 @@ internal fun ArenaDetail(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        listOfNotNull(seasonLabel(snapshot), competitor.seasonRank?.let { "Rank #$it" }).joinToString(" · "),
+                        listOfNotNull(seasonLabel(snapshot), snapshot.aiSeasonRank(competitor.id)?.let { "Rank #$it" }).joinToString(" · "),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -195,6 +196,7 @@ internal fun ArenaDetail(
                     ),
                 )
             }
+            item { ArenaPositions(snapshot, competitor) }
         }
     }
 }
@@ -237,13 +239,45 @@ private fun ArenaChart(
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
         is LoadState.Ready -> Column(frame) {
             when (val chart = state.value) {
-                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name)
+                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name, dashBenchmark = true)
                 is ChartContent.Svg -> PublishedSvgViewer(chart.bitmap, competitor.name, "${competitor.name} equity curve")
             }
         }
     }
 }
 
+@Composable
+private fun ArenaPositions(snapshot: ArenaSnapshot, competitor: ArenaCompetitor) {
+    val holdings = snapshot.holdingsFor(competitor)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Current positions", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if (holdings == null) {
+            Text("Positions unavailable for this release.")
+        } else {
+            Text("As of ${competitor.dataAsOf} · % of equity", style = MaterialTheme.typography.bodySmall)
+            if (holdings.isEmpty()) Text("No open positions.")
+            for ((assetClass, rows) in holdings.groupBy { it.asset.assetClass }) {
+                Text(assetClassLabel(assetClass), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                ResearchMetricTable(rows.map { it.asset.label to positionLabel(it.weight) })
+            }
+        }
+    }
+}
+
+private fun assetClassLabel(value: String): String = when (value) {
+    "equity" -> "Equities"
+    "fixed_income" -> "Fixed income"
+    "commodity" -> "Commodities"
+    "foreign_exchange" -> "Foreign exchange"
+    "cryptocurrency" -> "Crypto"
+    else -> value.replace('_', ' ').replaceFirstChar(Char::titlecase)
+}
+
+private fun positionLabel(weight: Double): String = when {
+    weight > 0 -> "Long +${percent(weight)}"
+    weight < 0 -> "Short ${percent(weight)}"
+    else -> "Flat ${percent(0.0)}"
+}
 
 private fun seasonLabel(snapshot: ArenaSnapshot): String =
     snapshot.seasonId.replace('-', ' ').replaceFirstChar { it.titlecase() }

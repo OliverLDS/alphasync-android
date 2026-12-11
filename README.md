@@ -33,14 +33,16 @@ Open **AlphaSync-install.apk** on the phone. If the debug prototype uses the sam
 Before publishing `0.6.0-beta.2`, Oliver reported that the in-place update, 4H offline reopening, bookmark persistence, and live Arena checks passed on his phone. Steps 1–3 are for future releases or other devices. First-draw timing for the current beta is still pending.
 
 1. From [Download for Android](https://alphasync.pages.dev/android/), install the current beta over the previous signed beta. Confirm Android offers **Update** and **Settings → Apps → AlphaSync** shows `0.6.0-beta.2`. Install on a fresh device separately if available.
-2. Online, open **Daily** and **4H** once each. Choose a highlighted chart you have not opened on this installation. Check that the native curve and published date appear. Open a 4H chart fullscreen to exercise full points. Check **Arena** for a published date and **Research** for the Inflation and Labor brief.
+2. Online, open **Strategy** and choose a row with a chart icon for each timeframe (1D and 4H). Check that the native curve and published date appear. Open a 4H chart fullscreen to exercise full points. Check **AI Arena** for a published date and **Research** for the Inflation and Labor brief.
 3. Reopen the same Daily and 4H charts immediately. Enable airplane mode, restart the app, and reopen those charts. The last published catalogs and visited curves should still appear with their original dates. If the curve changes to an SVG or fails to open, record that with the entry name.
 4. On the website APK, use a screen recording to measure from tapping the row to the first visible curve for each open. Record the device and Android version, app version, Wi-Fi or cellular, tab, strategy and instrument, and the first-open, warm, and offline-after-restart times. A chart that falls back to the SVG should be marked **SVG**.
 5. If a diagnostics-enabled build is already available, start `adb logcat -v threadtime -s AlphaSyncChart` before the same actions. Keep the `tap_to_chart_ms`, `source`, `read_ms`, `read_failed_ms`, `parse_ms`, and `path_prepare_ms` lines where present. The published APK uses screen-recorded timing because chart logging is disabled in that build.
 
-## Multi-asset Arena
+## AI Arena
 
-Tap **Arena** for the active-season paper simulation standings in the bundled snapshot. The fixture retains the five published multi-asset competitors, their season order, returns, drawdowns, and original season point files and SVGs from the December 7, 2026 data snapshot. Tap a competitor to open its season chart. Arena uses the native plot when an entry links schema 1.0 Daily points through `equity_curve_points` at `/generated/tradesimr/releases/<release-id>/curve-points/v1/<competitor-slug>.json`. Otherwise it displays the published SVG. Arena reads the active multi-asset standings from `/api/arena/latest.json` and falls back to the bundled snapshot on a first offline launch.
+Tap **AI Arena** for the active-season paper simulation standings of the AI players. Deterministic backtests, including the multi-asset portfolios, are in **Strategy**. The Arena chart retains the published Passive Equal-Dollar Buy-and-Hold baseline. It uses native points when available and otherwise displays the published SVG.
+
+AI Arena reads the release-scoped points, holdings and asset definitions linked by `/api/arena/latest.json`. Current positions are signed percentages of equity grouped by asset class, not pending targets. Older releases that omit positions are shown as unavailable, not flat. A first offline launch can use the bundled snapshot.
 
 ## Research Library pilot
 
@@ -50,9 +52,9 @@ The app reads the plot registry from `/api/research-library/latest.json`. The op
 
 ## Cache and bookmarks
 
-Library, Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Equity charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
+Strategy, AI Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Equity charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
 
-Use the bookmark icon in a detail and the **Saved** tab to find it again. Saved groups Daily and 4H Library entries, Arena competitors, and Research plots, reopening the same detail screens. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
+Use the bookmark icon in a detail and the **Saved** tab to find it again. Saved groups 1D and 4H Strategy entries, AI Arena players, and Research plots, reopening the same detail screens. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
 
 For device diagnostics, build with `-PchartDiagnostics=true` and capture `adb logcat -s AlphaSyncChart`. Compare `tap_to_chart_ms` on the first open, an immediate reopen, and the first open after a process restart. The trace also records memory, disk, network, or bundled reads, parse time, and plot-path preparation time.
 

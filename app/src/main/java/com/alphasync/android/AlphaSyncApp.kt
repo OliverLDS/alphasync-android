@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private enum class Destination(val label: String) {
-    LIBRARY("Library"),
-    ARENA("Arena"),
+    LIBRARY("Strategy"),
+    ARENA("AI Arena"),
     RESEARCH("Research"),
     SAVED("Saved"),
 }
@@ -57,9 +57,9 @@ internal fun AlphaSyncApp(
             NavigationBar {
                 for (screen in Destination.entries) {
                     val weight = when (screen) {
-                        Destination.RESEARCH -> 1.30f
-                        Destination.LIBRARY -> 1.04f
-                        Destination.ARENA, Destination.SAVED -> 0.83f
+                        Destination.RESEARCH -> 1.17f
+                        Destination.LIBRARY, Destination.ARENA -> 1.05f
+                        Destination.SAVED -> 0.73f
                     }
                     Row(Modifier.weight(weight)) {
                         NavigationBarItem(
@@ -99,16 +99,13 @@ private fun DestinationIcon(destination: Destination) {
     val color = LocalContentColor.current
     val shape = when (destination) {
         Destination.LIBRARY -> Path().apply {
-            moveTo(12f, 6f)
-            cubicTo(9f, 3f, 5f, 3f, 2.5f, 4.5f)
-            lineTo(2.5f, 18.5f)
-            cubicTo(5f, 17f, 9f, 17f, 12f, 20f)
-            cubicTo(15f, 17f, 19f, 17f, 21.5f, 18.5f)
-            lineTo(21.5f, 4.5f)
-            cubicTo(19f, 3f, 15f, 3f, 12f, 6f)
-            close()
-            moveTo(12f, 6f)
-            lineTo(12f, 20f)
+            for ((y, control) in listOf(5f to 8f, 12f to 16f, 19f to 10f)) {
+                moveTo(3f, y)
+                lineTo(control - 2f, y)
+                moveTo(control + 2f, y)
+                lineTo(21f, y)
+                addOval(androidx.compose.ui.geometry.Rect(control - 2f, y - 2f, control + 2f, y + 2f))
+            }
         }
         Destination.ARENA -> Path().apply {
             moveTo(7f, 4f)

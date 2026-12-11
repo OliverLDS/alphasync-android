@@ -14,7 +14,18 @@ internal data class ArenaSnapshot(
     val dataAsOf: String,
     val competitors: List<ArenaCompetitor>,
     val isSnapshot: Boolean = true,
-)
+    val assets: List<ArenaAsset> = emptyList(),
+) {
+    val aiCompetitors: List<ArenaCompetitor> get() = competitors.filter { it.type == "llm" }
+
+    fun aiSeasonRank(id: String): Int? =
+        aiCompetitors.filter { it.seasonRank != null }.indexOfFirst { it.id == id }
+            .takeIf { it >= 0 }?.plus(1)
+}
+
+internal data class ArenaAsset(val symbol: String, val label: String, val assetClass: String)
+
+internal data class ArenaHolding(val asset: ArenaAsset, val weight: Double)
 
 internal data class ArenaCompetitor(
     val id: String,
@@ -26,12 +37,22 @@ internal data class ArenaCompetitor(
     val dataAsOf: String,
     val chartPath: String?,
     val pointsPath: String?,
+    val currentPositions: Map<String, Double>? = null,
 ) {
     val typeLabel: String
         get() = when (type) {
             "deterministic" -> "Rule-based"
             "llm" -> "LLM"
             else -> type
+        }
+}
+
+internal fun ArenaSnapshot.holdingsFor(competitor: ArenaCompetitor): List<ArenaHolding>? {
+    val positions = competitor.currentPositions ?: return null
+    val known = assets.associateBy { it.symbol }
+    return assets.map { ArenaHolding(it, positions[it.symbol] ?: 0.0) } +
+        positions.filterKeys { it !in known }.map { (symbol, weight) ->
+            ArenaHolding(ArenaAsset(symbol, symbol, "other"), weight)
         }
 }
 
@@ -108,6 +129,7 @@ internal fun parseArena(json: String): ArenaSnapshot {
             dataAsOf = row.getString("data_as_of"),
             chartPath = chartPath,
             pointsPath = pointsPath,
+            currentPositions = row.positionWeights(),
         )
     }.associateBy { it.id }
 
@@ -118,6 +140,7 @@ internal fun parseArena(json: String): ArenaSnapshot {
         startedOn = season.getString("started_at").substringBefore('T'),
         dataAsOf = root.getString("data_as_of"),
         competitors = orderedIds.map { entries[it] ?: throw JSONException("Missing Arena competitor") },
+        assets = root.arenaAssets(),
     )
 }
 
@@ -127,3 +150,28 @@ private fun JSONArray.ids() = (0 until length()).map { getString(it) }
 
 private fun JSONObject.finiteNumber(key: String): Double? =
     (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
+
+private fun JSONObject.nonBlankString(key: String): String? =
+    (opt(key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+private fun JSONObject.positionWeights(): Map<String, Double>? {
+    val positions = optJSONArray("current_positions") ?: return null
+    val weights = linkedMapOf<String, Double>()
+    for (index in 0 until positions.length()) {
+        val row = positions.optJSONObject(index) ?: return null
+        val symbol = row.nonBlankString("symbol") ?: return null
+        val weight = row.finiteNumber("weight") ?: return null
+        if (weights.put(symbol, weight) != null) return null
+    }
+    return weights
+}
+
+private fun JSONObject.arenaAssets(): List<ArenaAsset> {
+    val rows = optJSONArray("assets") ?: return emptyList()
+    return (0 until rows.length()).mapNotNull { index ->
+        val row = rows.optJSONObject(index) ?: return@mapNotNull null
+        val symbol = row.nonBlankString("symbol") ?: return@mapNotNull null
+        ArenaAsset(symbol, row.nonBlankString("canonical_symbol") ?: symbol,
+            row.nonBlankString("asset_class") ?: "other")
+    }.distinctBy { it.symbol }
+}
