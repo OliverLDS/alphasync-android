@@ -1,6 +1,7 @@
 package com.alphasync.android
 
 import java.io.IOException
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,28 @@ class ResearchRepositoryTest {
     private val pilot = bundled.entries.first()
     private val legacy = bundled.entries.first { it.brief == null }
     private val svgDecoder = { bytes: ByteArray -> "SVG".takeIf { "<svg" in bytes.decodeToString() } }
+
+    @Test
+    fun aboutReadsPublishedSourcesAndPlainMethodologyWhenAvailable() {
+        assertNull(pilot.source)
+        assertTrue(pilot.sourceDetail.isEmpty())
+        assertNull(pilot.methodology)
+        val json = JSONObject(readFixture(RESEARCH_LIBRARY_PATH).decodeToString())
+        val plot = json.getJSONArray("plots").getJSONObject(0)
+        plot.put("description_md", "A published plain-text description.")
+        plot.put("source", "FRED")
+        plot.put("source_detail", JSONArray().put("CPIAUCSL").put("UNRATE"))
+        plot.put("methodology", "Uses the published observations.")
+        fun read() = parseResearchLibrary(json.toString().encodeToByteArray(), false).entries.first()
+        assertEquals("A published plain-text description.", read().description)
+        assertEquals("FRED", read().source)
+        assertEquals(listOf("CPIAUCSL", "UNRATE"), read().sourceDetail)
+        assertEquals("Uses the published observations.", read().methodology)
+        plot.put("description_md", "<div>Web-only content</div>")
+        plot.put("methodology", JSONObject().put("url", "/methods/"))
+        assertNull(read().description)
+        assertNull(read().methodology)
+    }
 
     @Test
     fun briefPreservesObservationsAndNullsWithoutReadingTheChart() {

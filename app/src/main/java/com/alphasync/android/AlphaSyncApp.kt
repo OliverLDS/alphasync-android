@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private enum class Destination(val label: String) {
     LIBRARY("Library"),
@@ -61,6 +62,7 @@ internal fun AlphaSyncApp(
                         label = {
                             Text(
                                 screen.label,
+                                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,

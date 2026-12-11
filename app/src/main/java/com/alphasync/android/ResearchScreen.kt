@@ -203,10 +203,20 @@ internal fun ResearchPlotDetail(
         if (about) AboutSheet({ about = false }) {
             item {
                 AboutSection("Research plot", plot.title) {
-                    Text(plot.summary ?: "No published plot summary.")
+                    Text(plot.summary ?: plot.description ?: "No published plot summary.")
                     date?.let { Text("Shared data through $it") }
                     brief?.lastObservation?.let { Text("Latest observation · $it") }
                 }
+            }
+            if (plot.source != null || plot.sourceDetail.isNotEmpty()) {
+                item {
+                    AboutSection("Sources", plot.source.orEmpty()) {
+                        if (plot.sourceDetail.isNotEmpty()) Text(plot.sourceDetail.joinToString(", "))
+                    }
+                }
+            }
+            plot.methodology?.let { methodology ->
+                item { AboutSection("Methodology", "") { Text(methodology) } }
             }
         }
         LazyColumn(

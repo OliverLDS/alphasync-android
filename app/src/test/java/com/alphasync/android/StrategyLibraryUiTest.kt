@@ -1,6 +1,7 @@
 package com.alphasync.android
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -23,7 +24,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,7 +35,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso.pressBack
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
@@ -54,7 +54,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StrategyLibraryUiTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun libraryShowsSignalsAndSeparatesChartCoverageFromSelectionSeasons() {
@@ -315,7 +315,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithContentDescription("About Arena competitor").assertHasClickAction().performClick()
         compose.onNode(hasText("Competitor") and heading).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
-        pressBack()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         awaitText("Equal Weight")
         list.performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNode(hasText("Research") and heading).assertExists()

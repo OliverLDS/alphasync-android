@@ -75,7 +75,7 @@ internal fun StrategyAboutSheet(entry: StrategyEntry, onDismiss: () -> Unit) {
 internal fun AboutSection(title: String, name: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Text(name, style = MaterialTheme.typography.titleMedium)
+        if (name.isNotBlank()) Text(name, style = MaterialTheme.typography.titleMedium)
         content()
     }
 }

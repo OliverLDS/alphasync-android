@@ -21,6 +21,10 @@ internal data class ResearchPlot(
     val thumbnail: String?,
     val svg: String?,
     val brief: String?,
+    val description: String? = null,
+    val source: String? = null,
+    val sourceDetail: List<String> = emptyList(),
+    val methodology: String? = null,
 ) {
     val webUrl: String
         get() = "https://alphasync.pages.dev/plots/$slug/"
@@ -164,11 +168,24 @@ internal fun parseResearchLibrary(bytes: ByteArray, isSnapshot: Boolean): Resear
             svg = row.asset("plot_image", prefix, "plots", "svg"),
             brief = row.asset("brief_table", prefix, "brief-tables/v1", "json")
                 ?.takeIf { it == "${prefix}brief-tables/v1/$id.json" },
+            description = row.plainProse("description_md"),
+            source = (row.opt("source") as? String)?.takeIf(String::isNotBlank),
+            sourceDetail = row.optJSONArray("source_detail")?.let { values ->
+                (0 until values.length()).mapNotNull { index ->
+                    (values.opt(index) as? String)?.takeIf(String::isNotBlank)
+                }
+            }.orEmpty(),
+            methodology = row.plainProse("methodology"),
         )
     }
     if (plots.distinctBy { it.id }.size != plots.size) throw JSONException("Duplicate research plots")
     return ResearchLibrary(plots, isSnapshot)
 }
+
+private fun JSONObject.plainProse(key: String): String? =
+    (opt(key) as? String)?.trim()?.takeIf { it.isNotBlank() && !nonProseMarkup.containsMatchIn(it) }
+
+private val nonProseMarkup = Regex("<[/!A-Za-z]|\\[[^]]+]\\(|\\*\\*|(?m)^\\s{0,3}(?:#{1,6}|[-*]) ")
 
 private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: String?): ResearchBrief {
     val root = JSONObject(bytes.decodeToString())
