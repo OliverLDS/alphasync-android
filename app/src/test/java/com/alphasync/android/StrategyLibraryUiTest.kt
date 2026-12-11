@@ -148,10 +148,11 @@ class StrategyLibraryUiTest {
     @Test
     fun fourHourSearchAndDetailStayAvailableWhenDailyCannotLoad() {
         val reads = ConcurrentLinkedQueue<String>()
+        val dailyUnavailable = AtomicBoolean(true)
         val repository = StrategyLibraryRepository(
             published = AssetSource { path ->
                 reads.add(path)
-                if (path == DAILY_POINTER_PATH) throw IOException("Daily unavailable")
+                if (path == DAILY_POINTER_PATH && dailyUnavailable.get()) throw IOException("Daily unavailable")
                 readFixture(path)
             },
             snapshot = AssetSource { path ->
@@ -162,15 +163,18 @@ class StrategyLibraryUiTest {
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
         awaitText("1D strategies unavailable")
         awaitText("4H · Data · 2026-12-06")
-        compose.onNodeWithText("Retry").performClick()
-        compose.waitUntil(timeoutMillis = 15_000) { reads.count { it == DAILY_POINTER_PATH } >= 2 }
-        assertEquals(1, reads.count { it == FOUR_HOUR_PATH })
         compose.onNode(hasSetTextAction()).performTextInput("ETH 4H")
         compose.onNode(
             hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         ).performClick()
         awaitText("Chart · 2026-12-06")
         compose.onNodeWithText("Data · 2026-12-06").assertIsDisplayed()
+        compose.onNodeWithText("‹  Strategy").performClick()
+        dailyUnavailable.set(false)
+        compose.onNodeWithText("Retry").performClick()
+        awaitText("1D · Data · 2026-12-04")
+        assertEquals(2, reads.count { it == DAILY_POINTER_PATH })
+        assertEquals(1, reads.count { it == FOUR_HOUR_PATH })
     }
 
     @Test
