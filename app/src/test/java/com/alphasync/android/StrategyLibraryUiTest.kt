@@ -82,10 +82,12 @@ class StrategyLibraryUiTest {
         val tltRow = hasClickAction() and hasText("TLT", substring = true) and
             hasText("Buy-and-Hold") and hasText("1D")
         val solRow = hasClickAction() and hasText("SOL/USDT-PERP", substring = true) and
-            hasText("Buy-and-Hold") and hasText("4H")
-        search.performTextInput("Buy-and-Hold")
+            hasText("Constant Exposure") and hasText("4H")
+        search.performTextInput("SOL 4H")
         list.performScrollToNode(solRow)
         compose.onNode(solRow).assertIsDisplayed()
+        search.performTextClearance()
+        search.performTextInput("Buy-and-Hold")
         list.performScrollToNode(tltRow)
         compose.onNode(tltRow).performClick()
         compose.onNodeWithText("1D · Backtested").assertIsDisplayed()

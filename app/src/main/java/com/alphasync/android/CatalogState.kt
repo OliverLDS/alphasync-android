@@ -23,7 +23,7 @@ internal fun <T : Any> rememberCatalogState(catalog: PublishedCatalog<T>, refres
         val force = refresh != lastRefresh
         lastRefresh = refresh
         val cached = withContext(Dispatchers.IO) { catalogResult(catalog, catalog::current) }
-        value = if (cached is LoadState.Ready) cached.copy(refreshing = true) else cached
+        value = if (cached is LoadState.Ready) cached.copy(refreshing = true) else LoadState.Loading
         val updated = withContext(Dispatchers.IO) { catalogResult(catalog) { catalog.refresh(force) } }
         value = if (updated is LoadState.Ready || cached is LoadState.Failed) updated else cached
     }
