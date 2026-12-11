@@ -5,9 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -55,7 +51,11 @@ import org.json.JSONException
 internal sealed interface LoadState<out T> {
     data object Loading : LoadState<Nothing>
     data object Failed : LoadState<Nothing>
-    data class Ready<T>(val value: T, val lastRefreshFailed: Boolean = false) : LoadState<T>
+    data class Ready<T>(
+        val value: T,
+        val lastRefreshFailed: Boolean = false,
+        val refreshing: Boolean = false,
+    ) : LoadState<T>
 }
 
 internal sealed interface ChartContent {
@@ -129,7 +129,6 @@ internal fun StrategyLibraryApp(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StrategyList(
     modifier: Modifier,
@@ -141,10 +140,11 @@ private fun StrategyList(
     openEntry: (StrategyEntry) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     Column(modifier.fillMaxSize()) {
-        ResearchHeading("Strategy Library") {
+        ResearchHeading("Strategy Library", action = {
+            RefreshButton("Library", libraryState, refresh)
+        }) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 LibraryTab.entries.forEachIndexed { index, option ->
                     SegmentedButton(
@@ -169,27 +169,15 @@ private fun StrategyList(
                     leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
                     singleLine = true,
                 )
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        sourceLabel(data, libraryState.lastRefreshFailed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SavedFilter(savedOnly) { savedOnly = !savedOnly }
-                    if (!BuildConfig.FIXTURE_ONLY) {
-                        TextButton(onClick = refresh) {
-                            Text(if (data.isSnapshot) "Check for updates" else "Refresh")
-                        }
-                    }
-                }
+                Text(
+                    sourceLabel(data, libraryState.lastRefreshFailed),
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 val search = query.trim()
                 val shown = data.entries.filter { row ->
-                    (!savedOnly || saved.contains(strategyBookmarkId(tab, row.id))) &&
-                        (row.name.contains(search, ignoreCase = true) || row.instrument.contains(search, ignoreCase = true))
+                    row.name.contains(search, ignoreCase = true) || row.instrument.contains(search, ignoreCase = true)
                 }
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -201,7 +189,6 @@ private fun StrategyList(
                         item {
                             val message = when {
                                 data.entries.isEmpty() -> "This library has no entries"
-                                savedOnly && search.isEmpty() -> "No bookmarked strategies yet"
                                 else -> "No strategies match your search"
                             }
                             Text(message, Modifier.padding(vertical = 16.dp))
@@ -230,7 +217,7 @@ private fun PublishedSignal(entry: StrategyEntry) {
 }
 
 @Composable
-private fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: () -> Unit) {
+internal fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: () -> Unit) {
     ResearchEntryCard(
         title = entry.name,
         badge = entry.highlightRank?.let { "Highlighted · #$it" },
@@ -245,7 +232,7 @@ private fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: (
 }
 
 @Composable
-private fun StrategyDetail(
+internal fun StrategyDetail(
     tab: LibraryTab,
     library: StrategyLibrary,
     entry: StrategyEntry,
@@ -253,6 +240,7 @@ private fun StrategyDetail(
     saved: SavedItems,
     chartBegan: Long?,
     lastRefreshFailed: Boolean,
+    backLabel: String = "‹  Strategy Library",
     onBack: () -> Unit,
 ) {
     val bookmarkId = strategyBookmarkId(tab, entry.id)
@@ -261,17 +249,8 @@ private fun StrategyDetail(
         if (!library.isSnapshot) saved.markSeen(bookmarkId, mark)
     }
     var about by rememberSaveable(entry.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            TextButton(onClick = onBack) { Text("‹  Strategy Library") }
-        }
-        IconButton(
-            onClick = { about = true },
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
-                contentDescription = "About strategy and instrument"
-            },
-        ) { InterfaceIcon(InterfaceGlyph.Info) }
-        BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
+    DetailActions(backLabel, "About strategy and instrument", saved.contains(bookmarkId), onBack, { about = true }) {
+        saved.toggle(bookmarkId, mark)
     }
     if (about) StrategyAboutSheet(entry) { about = false }
     LazyColumn(
@@ -420,7 +399,7 @@ internal fun RetryMessage(message: String, onRetry: () -> Unit) {
     }
 }
 
-private fun sourceLabel(library: StrategyLibrary, lastRefreshFailed: Boolean = false): String {
+internal fun sourceLabel(library: StrategyLibrary, lastRefreshFailed: Boolean = false): String {
     val date = "Data through ${library.dataAsOf}"
     return when {
         library.isSnapshot -> "Bundled snapshot · $date"
@@ -436,7 +415,7 @@ internal fun percent(value: Double): String =
     NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }.format(value)
 
 
-private fun strategyBookmarkId(tab: LibraryTab, id: String): String = "library/${tab.timeframe}/$id"
+internal fun strategyBookmarkId(tab: LibraryTab, id: String): String = "library/${tab.timeframe}/$id"
 
-private fun StrategyEntry.savedMark(library: StrategyLibrary): SavedMark =
+internal fun StrategyEntry.savedMark(library: StrategyLibrary): SavedMark =
     SavedMark(library.dataAsOf, signalLabel)

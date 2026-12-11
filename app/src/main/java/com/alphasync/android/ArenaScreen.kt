@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +21,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +37,6 @@ internal fun ArenaScreen(
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
     var chartBegan by remember { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
     val state by rememberCatalogState(repository.catalog, attempt)
@@ -54,10 +50,13 @@ internal fun ArenaScreen(
     }
     BackHandler(selectedId != null, onBack = close)
     if (detail != null && competitor != null) {
-        ArenaDetail(detail, competitor, repository, saved, chartBegan, back = close)
+        ArenaDetail(detail, competitor, repository, saved, chartBegan,
+            lastRefreshFailed = (state as? LoadState.Ready)?.lastRefreshFailed == true, back = close)
     } else {
         Column(Modifier.fillMaxSize()) {
-            ResearchHeading("Multi-asset Arena")
+            ResearchHeading("Multi-asset Arena", action = {
+                RefreshButton("Arena", state) { attempt++ }
+            })
             if (snapshot != null) {
                 Column(
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -65,19 +64,11 @@ internal fun ArenaScreen(
                 ) {
                     Text("${seasonLabel(snapshot)} · Paper simulation", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        arenaSource(snapshot, snapshot.dataAsOf),
+                        arenaSource(snapshot, snapshot.dataAsOf, (state as? LoadState.Ready)?.lastRefreshFailed == true),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SavedFilter(savedOnly) { savedOnly = !savedOnly }
-                        if (!BuildConfig.FIXTURE_ONLY) {
-                            TextButton(onClick = { attempt++ }) { Text("Refresh") }
-                        }
-                    }
+
                 }
             }
             when (val result = state) {
@@ -89,38 +80,13 @@ internal fun ArenaScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val data = result.value
-                    val shown = data.competitors.filter { !savedOnly || saved.contains(arenaBookmarkId(it.id)) }
-                    if (shown.isEmpty()) {
-                        item {
-                            Text(if (savedOnly) "No bookmarked competitors in this season"
-                                else "No competitors are published for this season")
+                    if (data.competitors.isEmpty()) item { Text("No competitors are published for this season") }
+                    items(data.competitors, key = { it.id }) { row ->
+                        ArenaCard(data, row, saved) {
+                            chartBegan = System.nanoTime()
+                            openCatalog = data
+                            selectedId = row.id
                         }
-                    }
-                    items(shown, key = { it.id }) { row ->
-                        val mark = data.savedMark(row)
-                        val bookmarkId = arenaBookmarkId(row.id)
-                        val change = when {
-                            data.isSnapshot -> null
-                            saved.signalChanged(bookmarkId, mark) -> "New season"
-                            saved.dateAdvanced(bookmarkId, mark) -> "Standings updated"
-                            else -> null
-                        }
-                        ResearchEntryCard(
-                            title = row.name,
-                            badge = row.seasonRank?.let { "Season rank · #$it" } ?: "Unranked",
-                            subtitle = row.typeLabel,
-                            summary = listOfNotNull(
-                                row.seasonReturn?.let { "Season return ${percent(it)}" },
-                                row.maxDrawdown?.let { "Drawdown ${percent(it)}" },
-                                change,
-                            ).joinToString(" · "),
-                            hasEquityCurve = row.chartPath != null,
-                            onOpen = {
-                                chartBegan = System.nanoTime()
-                                openCatalog = data
-                                selectedId = row.id
-                            },
-                        )
                     }
                 }
             }
@@ -129,12 +95,38 @@ internal fun ArenaScreen(
 }
 
 @Composable
-private fun ArenaDetail(
+internal fun ArenaCard(snapshot: ArenaSnapshot, row: ArenaCompetitor, saved: SavedItems, onOpen: () -> Unit) {
+    val mark = snapshot.savedMark(row)
+    val bookmarkId = arenaBookmarkId(row.id)
+    val change = when {
+        snapshot.isSnapshot -> null
+        saved.signalChanged(bookmarkId, mark) -> "New season"
+        saved.dateAdvanced(bookmarkId, mark) -> "Standings updated"
+        else -> null
+    }
+    ResearchEntryCard(
+        title = row.name,
+        badge = row.seasonRank?.let { "Season rank · #$it" } ?: "Unranked",
+        subtitle = row.typeLabel,
+        summary = listOfNotNull(
+            row.seasonReturn?.let { "Season return ${percent(it)}" },
+            row.maxDrawdown?.let { "Drawdown ${percent(it)}" },
+            change,
+        ).joinToString(" · "),
+        hasEquityCurve = row.chartPath != null,
+        onOpen = onOpen,
+    )
+}
+
+@Composable
+internal fun ArenaDetail(
     snapshot: ArenaSnapshot,
     competitor: ArenaCompetitor,
     repository: ArenaRepository,
     saved: SavedItems,
     chartBegan: Long?,
+    lastRefreshFailed: Boolean = false,
+    backLabel: String = "‹  Multi-asset Arena",
     back: () -> Unit,
 ) {
     val bookmarkId = arenaBookmarkId(competitor.id)
@@ -142,9 +134,22 @@ private fun ArenaDetail(
     LaunchedEffect(bookmarkId, mark, snapshot.isSnapshot) {
         if (!snapshot.isSnapshot) saved.markSeen(bookmarkId, mark)
     }
+    var about by rememberSaveable(competitor.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        TextButton(onClick = back, modifier = Modifier.padding(horizontal = 12.dp)) {
-            Text("‹  Multi-asset Arena")
+        DetailActions(backLabel, "About Arena competitor", saved.contains(bookmarkId), back, { about = true }) {
+            saved.toggle(bookmarkId, mark)
+        }
+        if (about) AboutSheet({ about = false }) {
+            item {
+                AboutSection("Competitor", competitor.name) { Text(competitor.typeLabel) }
+            }
+            item {
+                AboutSection("Arena", seasonLabel(snapshot)) {
+                    Text("Paper simulation")
+                    Text("Season started ${snapshot.startedOn}")
+                    Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed))
+                }
+            }
         }
         LazyColumn(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -165,8 +170,7 @@ private fun ArenaDetail(
                     )
                     Text(competitor.typeLabel, style = MaterialTheme.typography.titleMedium)
                     Text("Paper simulation · Season started ${snapshot.startedOn}", style = MaterialTheme.typography.bodySmall)
-                    Text(arenaSource(snapshot, competitor.dataAsOf), style = MaterialTheme.typography.bodySmall)
-                    BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
+                    Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
@@ -245,11 +249,15 @@ private fun seasonLabel(snapshot: ArenaSnapshot): String =
     snapshot.seasonId.replace('-', ' ').replaceFirstChar { it.titlecase() }
 
 
-private fun arenaSource(snapshot: ArenaSnapshot, date: String): String =
-    if (snapshot.isSnapshot) "Bundled snapshot · Data through $date" else "Data through $date"
+internal fun arenaSource(snapshot: ArenaSnapshot, date: String, lastRefreshFailed: Boolean = false): String =
+    when {
+        snapshot.isSnapshot -> "Bundled snapshot · Data through $date"
+        lastRefreshFailed -> "Cached data · Data through $date"
+        else -> "Data through $date"
+    }
 
 
-private fun arenaBookmarkId(id: String): String = "arena/$id"
+internal fun arenaBookmarkId(id: String): String = "arena/$id"
 
 private fun ArenaSnapshot.savedMark(competitor: ArenaCompetitor): SavedMark =
     SavedMark(maxOf(dataAsOf, competitor.dataAsOf), seasonId)

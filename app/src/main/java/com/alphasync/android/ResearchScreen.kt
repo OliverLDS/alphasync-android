@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.text.NumberFormat
@@ -53,7 +51,6 @@ internal fun ResearchScreen(
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val libraryState by rememberCatalogState(repository.catalog, attempt)
     val library = (libraryState as? LoadState.Ready)?.value
@@ -66,22 +63,17 @@ internal fun ResearchScreen(
     }
     BackHandler(selectedId != null, onBack = close)
     if (detail != null && plot != null) {
-        key(plot.id) { ResearchPlotDetail(repository, plot, detail.isSnapshot, saved, onBack = close) }
+        key(plot.id) {
+            ResearchPlotDetail(repository, plot, detail.isSnapshot, saved,
+                lastRefreshFailed = (libraryState as? LoadState.Ready)?.lastRefreshFailed == true, onBack = close)
+        }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        ResearchHeading("Research Library", showBrand = false) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SavedFilter(savedOnly) { savedOnly = !savedOnly }
-                if (library?.isSnapshot == false) {
-                    TextButton(onClick = { attempt++ }) { Text("Refresh") }
-                }
-            }
-        }
+        ResearchHeading("Research Library", showBrand = false, action = {
+            RefreshButton("Research", libraryState) { attempt++ }
+        })
         when (val result = libraryState) {
             LoadState.Loading -> LoadingIndicator("Loading Research Library")
             LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
@@ -92,34 +84,48 @@ internal fun ResearchScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (data.isSnapshot) item {
-                        SnapshotNotice(onRefresh = { attempt++ })
+                    researchSource(data, result.lastRefreshFailed)?.let { notice ->
+                        item { Text(notice, style = MaterialTheme.typography.bodySmall) }
                     }
-                    val shown = data.entries.filter { !savedOnly || saved.contains(researchBookmarkId(it.id)) }
-                    if (shown.isEmpty()) item {
-                        Text(if (savedOnly) "No bookmarked plots yet" else "No research plots available")
-                    }
-                    items(shown, key = { it.id }) { entry ->
-                        val change = researchChange(repository, saved, entry, data.isSnapshot)
-                        ResearchEntryCard(
-                            title = entry.title,
-                            badge = null,
-                            subtitle = entry.dataAsOf?.let { date ->
-                                "Coverage · ${LocalDate.parse(date).format(coverageDateFormat)}"
-                            }.orEmpty(),
-                            summary = change.orEmpty(),
-                            thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
-                            onOpen = {
-                                openCatalog = data
-                                selectedId = entry.id
-                            },
-                        )
+                    if (data.entries.isEmpty()) item { Text("No research plots available") }
+                    items(data.entries, key = { it.id }) { entry ->
+                        ResearchCard(repository, entry, data, saved) {
+                            openCatalog = data
+                            selectedId = entry.id
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+internal fun ResearchCard(
+    repository: ResearchRepository,
+    entry: ResearchPlot,
+    data: ResearchLibrary,
+    saved: SavedItems,
+    onOpen: () -> Unit,
+) {
+    ResearchEntryCard(
+        title = entry.title,
+        badge = null,
+        subtitle = entry.dataAsOf?.let { date ->
+            "Coverage · ${LocalDate.parse(date).format(coverageDateFormat)}"
+        }.orEmpty(),
+        summary = researchChange(repository, saved, entry, data.isSnapshot).orEmpty(),
+        thumbnail = { ResearchThumbnail(repository, entry, data.isSnapshot) },
+        onOpen = onOpen,
+    )
+}
+
+internal fun researchSource(library: ResearchLibrary, lastRefreshFailed: Boolean): String? =
+    when {
+        library.isSnapshot -> "Bundled snapshot"
+        lastRefreshFailed -> "Cached data"
+        else -> null
+    }
 
 @Composable
 private fun researchChange(
@@ -139,27 +145,13 @@ private fun researchChange(
     return "New observation".takeIf { saved.dateAdvanced(bookmarkId, plot.savedMark(latest)) }
 }
 
-private fun researchBookmarkId(id: String): String = "research/$id"
+internal fun researchBookmarkId(id: String): String = "research/$id"
 
 private fun ResearchPlot.savedMark(brief: ResearchBrief?): SavedMark =
     if (this.brief == null) SavedMark(dataAsOf, "coverage")
     else SavedMark(brief?.lastObservation, "observation")
 
 private val coverageDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SnapshotNotice(onRefresh: () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
-        if (!BuildConfig.FIXTURE_ONLY) {
-            TextButton(onClick = onRefresh) { Text("Check for updates") }
-        }
-    }
-}
 
 @Composable
 private fun ResearchThumbnail(repository: ResearchRepository, plot: ResearchPlot, isSnapshot: Boolean) {
@@ -178,11 +170,13 @@ private fun ResearchThumbnail(repository: ResearchRepository, plot: ResearchPlot
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResearchPlotDetail(
+internal fun ResearchPlotDetail(
     repository: ResearchRepository,
     plot: ResearchPlot,
     isSnapshot: Boolean,
     saved: SavedItems,
+    lastRefreshFailed: Boolean = false,
+    backLabel: String = "‹ Research Library",
     onBack: () -> Unit,
 ) {
     val state = key(plot, isSnapshot) {
@@ -194,7 +188,7 @@ private fun ResearchPlotDetail(
     val uriHandler = LocalUriHandler.current
     var webFailed by remember { mutableStateOf(false) }
     var showSvg by rememberSaveable { mutableStateOf(false) }
-    var showSummary by rememberSaveable { mutableStateOf(false) }
+    var about by rememberSaveable(plot.id) { mutableStateOf(false) }
     val brief = (state as? ResearchDetail.Brief)?.value
     val date = brief?.dataAsOf ?: plot.dataAsOf
     val bookmarkId = researchBookmarkId(plot.id)
@@ -203,8 +197,17 @@ private fun ResearchPlotDetail(
         if (!isSnapshot && mark.date != null) saved.markSeen(bookmarkId, mark)
     }
     Column(Modifier.fillMaxSize()) {
-        TextButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp)) {
-            Text("‹ Research Library")
+        DetailActions(backLabel, "About research plot", saved.contains(bookmarkId), onBack, { about = true }) {
+            saved.toggle(bookmarkId, mark)
+        }
+        if (about) AboutSheet({ about = false }) {
+            item {
+                AboutSection("Research plot", plot.title) {
+                    Text(plot.summary ?: "No published plot summary.")
+                    date?.let { Text("Shared data through $it") }
+                    brief?.lastObservation?.let { Text("Latest observation · $it") }
+                }
+            }
         }
         LazyColumn(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -213,17 +216,9 @@ private fun ResearchPlotDetail(
             item {
                 Text(plot.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 date?.let { Text("Shared data through $it", style = MaterialTheme.typography.bodySmall) }
-                if (isSnapshot) Text("Bundled snapshot", style = MaterialTheme.typography.bodySmall)
+                val notice = if (isSnapshot) "Bundled snapshot" else "Cached data".takeIf { lastRefreshFailed }
+                notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (plot.summary != null) {
-                        TextButton(
-                            onClick = { showSummary = !showSummary },
-                            modifier = Modifier.semantics {
-                                stateDescription = if (showSummary) "Expanded" else "Collapsed"
-                            },
-                        ) { Text("About this chart") }
-                    }
-                    BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
                     TextButton(onClick = {
                         webFailed = try {
                             uriHandler.openUri(plot.webUrl)
@@ -234,11 +229,6 @@ private fun ResearchPlotDetail(
                     }) { Text("Open on web") }
                 }
                 if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
-            }
-            if (showSummary) {
-                item(key = "about") {
-                    plot.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                }
             }
             when (val detail = state) {
                 null -> item { LoadingIndicator("Loading research") }

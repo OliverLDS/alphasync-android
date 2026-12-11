@@ -52,7 +52,7 @@ The app reads the plot registry from `/api/research-library/latest.json`. The op
 
 Library, Arena, and Research show the last validated catalog while looking for a newer publication. A catalog's data date stays visible. An open detail keeps its catalog and chart references together until you go back. Equity charts share in-flight reads and use bounded memory and disk caches. Up to two saved 4H overviews warm in the background, and full points still load on demand when you expand a chart.
 
-Use **Bookmark** in a detail and **Saved** in the corresponding destination. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
+Use the bookmark icon in a detail and the **Saved** tab to find it again. Saved groups Daily and 4H Library entries, Arena competitors, and Research plots, reopening the same detail screens. The device remembers the published signal, season, or research observation date last seen for each saved item. A later publication can show a change when you return to the catalog. For a research chart with an older SVG-only catalog entry, the indicator uses its shared coverage date.
 
 For device diagnostics, build with `-PchartDiagnostics=true` and capture `adb logcat -s AlphaSyncChart`. Compare `tap_to_chart_ms` on the first open, an immediate reopen, and the first open after a process restart. The trace also records memory, disk, network, or bundled reads, parse time, and plot-path preparation time.
 

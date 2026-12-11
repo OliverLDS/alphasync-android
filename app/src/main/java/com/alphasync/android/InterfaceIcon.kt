@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
-internal enum class InterfaceGlyph { Search, Chart, Info, Bookmark }
+internal enum class InterfaceGlyph { Search, Chart, Info, Bookmark, Refresh }
 
 @Composable
 internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
@@ -39,6 +39,17 @@ internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
                     drawCircle(color, 9f, Offset(12f, 12f), style = stroke)
                     drawCircle(color, 1f, Offset(12f, 7.8f))
                     drawLine(color, Offset(12f, 11f), Offset(12f, 16.3f), 1.8f, StrokeCap.Round)
+                }
+                InterfaceGlyph.Refresh -> {
+                    drawPath(Path().apply {
+                        moveTo(19.5f, 9f)
+                        cubicTo(17f, 3.5f, 9f, 3f, 5.5f, 8f)
+                        cubicTo(1.5f, 13.5f, 5.5f, 19.5f, 11.5f, 20f)
+                        cubicTo(16f, 20f, 19f, 17f, 20f, 14f)
+                        moveTo(19.5f, 4f)
+                        lineTo(19.5f, 9f)
+                        lineTo(14.5f, 9f)
+                    }, color, style = stroke)
                 }
                 InterfaceGlyph.Bookmark -> {
                     val shape = Path().apply {

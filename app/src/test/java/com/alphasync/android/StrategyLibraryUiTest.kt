@@ -1,5 +1,6 @@
 package com.alphasync.android
 
+import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.pressBack
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
@@ -43,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -200,7 +203,7 @@ class StrategyLibraryUiTest {
         }
 
         compose.onNodeWithText("Library").assertIsSelected()
-        for (label in listOf("Library", "Arena", "Research")) {
+        for (label in listOf("Library", "Arena", "Research", "Saved")) {
             compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
@@ -239,9 +242,9 @@ class StrategyLibraryUiTest {
         assertFalse(reads.any { "/plots/" in it })
 
         compose.onNodeWithText(summary).assertDoesNotExist()
-        compose.onNodeWithText("About this chart").performClick()
+        compose.onNodeWithContentDescription("About research plot").assertHasClickAction().performClick()
         compose.onNodeWithText(summary).assertIsDisplayed()
-        compose.onNodeWithText("About this chart").performClick()
+        compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText(summary).assertDoesNotExist()
 
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("View chart"))
@@ -259,10 +262,12 @@ class StrategyLibraryUiTest {
     }
 
     @Test
-    fun bookmarkedResearchCanBeFilteredAndRemoved() {
+    fun bookmarkedResearchOpensFromSavedAndCanBeRemoved() {
         val bundled = AssetSource(::readFixture)
         val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
-        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), repository) } }
+        compose.onNodeWithText("Research").performClick()
         val pilot = "Inflation and Labor Dashboard"
         val other = "Federal Reserve Balance-Sheet Mirror Board"
         awaitText(pilot)
@@ -272,14 +277,66 @@ class StrategyLibraryUiTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Saved"),
         )
         compose.onNodeWithText("‹ Research Library").performClick()
-        compose.onNodeWithText("Saved").performClick().assertIsSelected()
+        compose.onNodeWithText("Saved").performClick()
         compose.onNodeWithText(pilot).assertIsDisplayed()
         compose.onNodeWithText(other).assertDoesNotExist()
 
         compose.onNodeWithText(pilot).performClick()
         compose.onNodeWithContentDescription("Remove bookmark").assertIsOn().performClick()
-        compose.onNodeWithText("‹ Research Library").performClick()
-        compose.onNodeWithText("No bookmarked plots yet").assertIsDisplayed()
+        compose.onNodeWithText("‹  Saved").performClick()
+        compose.onNodeWithText("No bookmarks yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun savedGroupsReappearFromPreferencesAndSystemBackReturnsToSaved() {
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("saved-route-test", Context.MODE_PRIVATE)
+        val seeded = SavedItems(preferences)
+        val bundled = AssetSource(::readFixture)
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        val arena = ArenaRepository(bundled)
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        for (tab in LibraryTab.entries) {
+            val first = library.load(tab).entries.first()
+            seeded.toggle(strategyBookmarkId(tab, first.id), SavedMark("2026-12-06"))
+        }
+        seeded.toggle(arenaBookmarkId(arena.load().competitors.first().id), SavedMark("2026-12-07"))
+        seeded.toggle(researchBookmarkId(research.load().entries.first().id), SavedMark("2026-10-01"))
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, arena, research, SavedItems(preferences)) } }
+
+        compose.onNodeWithText("Saved").performClick()
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.onNode(hasText("Library") and heading).assertIsDisplayed()
+        compose.onNode(hasText("Daily") and heading).assertExists()
+        compose.onNode(hasText("4H") and heading).assertExists()
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Equal Weight"))
+        compose.onNode(hasText("Equal Weight") and hasClickAction()).performClick()
+        awaitText("‹  Saved")
+        compose.onNodeWithContentDescription("About Arena competitor").assertHasClickAction().performClick()
+        compose.onNode(hasText("Competitor") and heading).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        pressBack()
+        awaitText("Equal Weight")
+        list.performScrollToNode(hasText("Inflation and Labor Dashboard"))
+        compose.onNode(hasText("Research") and heading).assertExists()
+        compose.onNodeWithText("Inflation and Labor Dashboard").assertIsDisplayed()
+    }
+
+    @Test
+    fun sharedRefreshIconsAreLabeledAndHave48DpTargets() {
+        val bundled = AssetSource(::readFixture)
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
+        for (name in listOf("Library", "Arena", "Research")) {
+            if (name != "Library") compose.onNodeWithText(name).performClick()
+            val label = "Refresh $name"
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+            }
+            val bounds = compose.onNodeWithContentDescription(label).assertHasClickAction().getUnclippedBoundsInRoot()
+            assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
+        }
     }
 
     @Test

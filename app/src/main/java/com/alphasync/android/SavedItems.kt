@@ -1,8 +1,6 @@
 package com.alphasync.android
 
 import android.content.SharedPreferences
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
@@ -24,6 +22,8 @@ internal data class SavedMark(val date: String?, val value: String? = null) {
 
 internal class SavedItems(private val preferences: SharedPreferences? = null) {
     private var marks by mutableStateOf(restore(preferences?.getString("items", null)))
+
+    val keys: Set<String> get() = marks.keys
 
     fun contains(id: String): Boolean = id in marks
 
@@ -68,11 +68,6 @@ internal class SavedItems(private val preferences: SharedPreferences? = null) {
     } catch (_: JSONException) {
         emptyMap()
     }
-}
-
-@Composable
-internal fun SavedFilter(selected: Boolean, toggle: () -> Unit) {
-    FilterChip(selected = selected, onClick = toggle, label = { Text("Saved") })
 }
 
 @Composable

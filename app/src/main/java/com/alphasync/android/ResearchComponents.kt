@@ -5,15 +5,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -24,18 +30,22 @@ import androidx.compose.ui.unit.dp
 internal fun ResearchHeading(
     title: String,
     showBrand: Boolean = true,
+    action: @Composable () -> Unit = {},
     controls: @Composable () -> Unit = {},
 ) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
         if (showBrand) {
             Text("AlphaSync", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Text(
-            title,
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            action()
+        }
         controls()
     }
 }
@@ -97,5 +107,43 @@ internal fun ResearchMetricTable(values: List<Pair<String, String?>>) {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+internal fun RefreshButton(name: String, state: LoadState<*>, refresh: () -> Unit) {
+    if (BuildConfig.FIXTURE_ONLY || state is LoadState.Failed) return
+    val loading = state is LoadState.Loading || (state as? LoadState.Ready)?.refreshing == true
+    IconButton(
+        onClick = refresh,
+        enabled = !loading,
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+            contentDescription = if (loading) "Refreshing $name" else "Refresh $name"
+        },
+    ) {
+        if (loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        else InterfaceIcon(InterfaceGlyph.Refresh)
+    }
+}
+
+@Composable
+internal fun DetailActions(
+    backLabel: String,
+    aboutLabel: String,
+    saved: Boolean,
+    back: () -> Unit,
+    about: () -> Unit,
+    toggleBookmark: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { TextButton(onClick = back) { Text(backLabel) } }
+        IconButton(
+            onClick = about,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                contentDescription = aboutLabel
+            },
+        ) { InterfaceIcon(InterfaceGlyph.Info) }
+        BookmarkButton(saved, toggleBookmark)
     }
 }

@@ -34,6 +34,7 @@ private enum class Destination(val label: String) {
     LIBRARY("Library"),
     ARENA("Arena"),
     RESEARCH("Research"),
+    SAVED("Saved"),
 }
 
 @Composable
@@ -76,6 +77,7 @@ internal fun AlphaSyncApp(
                     Destination.LIBRARY -> StrategyLibraryApp(library, saved)
                     Destination.ARENA -> ArenaScreen(arena, saved)
                     Destination.RESEARCH -> ResearchScreen(research, saved)
+                    Destination.SAVED -> SavedScreen(library, arena, research, saved)
                 }
             }
         }
@@ -119,6 +121,10 @@ private fun DestinationIcon(destination: Destination) {
         }
         Destination.RESEARCH -> {
             InterfaceIcon(InterfaceGlyph.Chart)
+            return
+        }
+        Destination.SAVED -> {
+            InterfaceIcon(InterfaceGlyph.Bookmark, filled = true)
             return
         }
     }

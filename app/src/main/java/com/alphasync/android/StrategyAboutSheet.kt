@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StrategyAboutSheet(entry: StrategyEntry, onDismiss: () -> Unit) {
+internal fun AboutSheet(onDismiss: () -> Unit, sections: LazyListScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -38,25 +39,32 @@ internal fun StrategyAboutSheet(entry: StrategyEntry, onDismiss: () -> Unit) {
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
             }
-            item {
-                AboutSection("Strategy", entry.name) {
-                    Text(entry.strategySummary ?: "No published strategy summary.")
-                }
+            sections()
+        }
+    }
+}
+
+@Composable
+internal fun StrategyAboutSheet(entry: StrategyEntry, onDismiss: () -> Unit) {
+    AboutSheet(onDismiss) {
+        item {
+            AboutSection("Strategy", entry.name) {
+                Text(entry.strategySummary ?: "No published strategy summary.")
             }
-            item {
-                val definition = entry.instrumentDefinition
-                AboutSection("Instrument", definition?.name ?: entry.instrument) {
-                    if (definition == null) {
-                        Text("No published instrument details.")
-                    } else {
-                        definition.description?.let { Text(it) }
-                        definition.type?.let { Text("Type · ${it.replace('_', ' ').replaceFirstChar(Char::titlecase)}") }
-                        definition.quoteCurrency?.let { Text("Quote currency · $it") }
-                        definition.dataRule?.let { Text(it) }
-                        if (definition.description == null && definition.type == null &&
-                            definition.quoteCurrency == null && definition.dataRule == null
-                        ) Text("No published instrument details.")
-                    }
+        }
+        item {
+            val definition = entry.instrumentDefinition
+            AboutSection("Instrument", definition?.name ?: entry.instrument) {
+                if (definition == null) {
+                    Text("No published instrument details.")
+                } else {
+                    definition.description?.let { Text(it) }
+                    definition.type?.let { Text("Type · ${it.replace('_', ' ').replaceFirstChar(Char::titlecase)}") }
+                    definition.quoteCurrency?.let { Text("Quote currency · $it") }
+                    definition.dataRule?.let { Text(it) }
+                    if (definition.description == null && definition.type == null &&
+                        definition.quoteCurrency == null && definition.dataRule == null
+                    ) Text("No published instrument details.")
                 }
             }
         }
@@ -64,7 +72,7 @@ internal fun StrategyAboutSheet(entry: StrategyEntry, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun AboutSection(title: String, name: String, content: @Composable () -> Unit) {
+internal fun AboutSection(title: String, name: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Text(name, style = MaterialTheme.typography.titleMedium)
