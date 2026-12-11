@@ -3,6 +3,7 @@ package com.alphasync.android
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -55,20 +56,27 @@ internal fun AlphaSyncApp(
         bottomBar = {
             NavigationBar {
                 for (screen in Destination.entries) {
-                    NavigationBarItem(
-                        selected = screen == destination,
-                        onClick = { destinationName = screen.name },
-                        icon = { DestinationIcon(screen) },
-                        label = {
-                            Text(
-                                screen.label,
-                                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
+                    val weight = when (screen) {
+                        Destination.RESEARCH -> 1.30f
+                        Destination.LIBRARY -> 1.04f
+                        Destination.ARENA, Destination.SAVED -> 0.83f
+                    }
+                    Row(Modifier.weight(weight)) {
+                        NavigationBarItem(
+                            selected = screen == destination,
+                            onClick = { destinationName = screen.name },
+                            icon = { DestinationIcon(screen) },
+                            label = {
+                                Text(
+                                    screen.label,
+                                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
                 }
             }
         },
