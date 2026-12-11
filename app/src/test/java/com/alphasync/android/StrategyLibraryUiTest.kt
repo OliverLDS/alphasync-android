@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -295,15 +296,15 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Search").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("GLD")
         val row = hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")
-        compose.onNode(row).assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.StateDescription, "Equity curve available",
-        )).performClick()
+        val evidence = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Equity curve available")
+        compose.onAllNodes(hasClickAction() and hasAnyAncestor(evidence), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(row).assert(evidence).performClick()
         compose.onNodeWithText("GLD").assertIsDisplayed()
         val about = compose.onNodeWithContentDescription("About strategy and instrument")
         val bookmark = compose.onNodeWithContentDescription("Bookmark").assertIsOff()
         for (control in listOf(about, bookmark)) {
             val bounds = control.assertHasClickAction().getUnclippedBoundsInRoot()
-            assertTrue(bounds.width >= 48.dp && bounds.height >= 48.dp)
+            assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
         }
         about.performClick()
         awaitText("About")

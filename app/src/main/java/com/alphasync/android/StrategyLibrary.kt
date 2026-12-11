@@ -187,6 +187,9 @@ internal fun parseLibrary(
         val id = row.getString("id")
         val strategyId = row.getString("strategy_id")
         val definition = definitions[strategyId]
+        val benchmarkNote = if (tab == LibraryTab.DAILY && row.opt("passive_benchmark_equivalent") == true) {
+            row.stringOrNull("passive_benchmark_note")
+        } else null
         val multiAsset = row.optString("scope") == "multi_asset"
         val instrument = if (multiAsset) null else row.stringOrNull("instrument_id")?.let(instruments::get)
         val rank = ranks[id]
@@ -227,7 +230,7 @@ internal fun parseLibrary(
             chartDataAsOf = row.stringOrNull("chart_data_as_of")?.let {
                 runCatching { LocalDate.parse(it).toString() }.getOrNull()
             },
-            strategySummary = definition?.stringOrNull("summary"),
+            strategySummary = benchmarkNote ?: definition?.stringOrNull("summary"),
             instrumentDefinition = instrument?.let {
                 InstrumentDefinition(
                     name = it.stringOrNull("display_name"),

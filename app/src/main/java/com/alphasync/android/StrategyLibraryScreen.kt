@@ -100,7 +100,11 @@ internal fun StrategyLibraryApp(
         val modifier = Modifier.padding(insets)
         if (detailLibrary != null && entry != null) {
             Column(modifier.fillMaxSize()) {
-                StrategyDetail(tab, detailLibrary, entry, repository, saved, chartBegan, onBack = close)
+                StrategyDetail(
+                    tab, detailLibrary, entry, repository, saved, chartBegan,
+                    lastRefreshFailed = (libraryState as? LoadState.Ready)?.lastRefreshFailed == true,
+                    onBack = close,
+                )
             }
         } else {
             savedLists.SaveableStateProvider("LIBRARY:$tabName") {
@@ -248,6 +252,7 @@ private fun StrategyDetail(
     repository: StrategyLibraryRepository,
     saved: SavedItems,
     chartBegan: Long?,
+    lastRefreshFailed: Boolean,
     onBack: () -> Unit,
 ) {
     val bookmarkId = strategyBookmarkId(tab, entry.id)
@@ -289,7 +294,7 @@ private fun StrategyDetail(
                 )
                 Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
                 PublishedSignal(entry)
-                Text(sourceLabel(library), style = MaterialTheme.typography.bodySmall)
+                Text(sourceLabel(library, lastRefreshFailed), style = MaterialTheme.typography.bodySmall)
             }
         }
         val chartPath = entry.chartPath

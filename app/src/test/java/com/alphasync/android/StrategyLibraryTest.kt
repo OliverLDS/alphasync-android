@@ -77,6 +77,26 @@ class StrategyLibraryTest {
     }
 
     @Test
+    fun dailyBenchmarkEquivalentUsesItsPublishedNoteWhenAvailable() {
+        val json = JSONObject(snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString())
+        val entries = json.getJSONArray("entries")
+        val row = (0 until entries.length()).map(entries::getJSONObject)
+            .single { it.getString("id") == "buy_hold--gld" }
+        val definitions = json.getJSONArray("strategy_definitions")
+        (0 until definitions.length()).map(definitions::getJSONObject)
+            .single { it.getString("id") == row.getString("strategy_id") }
+            .put("summary", "Published Constant Exposure summary")
+        row.put("passive_benchmark_equivalent", true)
+        fun summary() = parseLibrary(json.toString(), LibraryTab.DAILY, SNAPSHOT_DAILY_PATH, true)
+            .entries.single { it.id == row.getString("id") }.strategySummary
+        assertEquals("Published Constant Exposure summary", summary())
+        row.put("passive_benchmark_note", "Published benchmark equivalence note")
+        assertEquals("Published benchmark equivalence note", summary())
+        row.put("passive_benchmark_equivalent", false)
+        assertEquals("Published Constant Exposure summary", summary())
+    }
+
+    @Test
     fun chartDateIsOptionalAndIndependentOfLibraryDate() {
         val payload = JSONObject(snapshot.read(SNAPSHOT_DAILY_PATH).decodeToString())
         val entries = payload.getJSONArray("entries")
