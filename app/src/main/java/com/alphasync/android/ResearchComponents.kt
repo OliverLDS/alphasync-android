@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -46,11 +47,14 @@ internal fun ResearchEntryCard(
     subtitle: String,
     summary: String = "",
     thumbnail: (@Composable () -> Unit)? = null,
+    hasEquityCurve: Boolean = false,
     onOpen: () -> Unit,
 ) {
     Card(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(
+            if (hasEquityCurve) Modifier.semantics { stateDescription = "Equity curve available" } else Modifier
+        ),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(
@@ -73,6 +77,7 @@ internal fun ResearchEntryCard(
                 }
                 if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.labelLarge)
             }
+            if (hasEquityCurve) InterfaceIcon(InterfaceGlyph.Chart)
         }
     }
 }

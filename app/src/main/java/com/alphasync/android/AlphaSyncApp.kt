@@ -117,14 +117,9 @@ private fun DestinationIcon(destination: Destination) {
             moveTo(8f, 20f)
             lineTo(16f, 20f)
         }
-        Destination.RESEARCH -> Path().apply {
-            moveTo(3.5f, 4f)
-            lineTo(3.5f, 20f)
-            lineTo(20.5f, 20f)
-            moveTo(7f, 15f)
-            lineTo(11f, 10f)
-            lineTo(15f, 12.5f)
-            lineTo(20f, 6f)
+        Destination.RESEARCH -> {
+            InterfaceIcon(InterfaceGlyph.Chart)
+            return
         }
     }
     Canvas(Modifier.size(24.dp)) {

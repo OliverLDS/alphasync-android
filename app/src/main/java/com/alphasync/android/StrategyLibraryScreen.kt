@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,7 +55,7 @@ import org.json.JSONException
 internal sealed interface LoadState<out T> {
     data object Loading : LoadState<Nothing>
     data object Failed : LoadState<Nothing>
-    data class Ready<T>(val value: T) : LoadState<T>
+    data class Ready<T>(val value: T, val lastRefreshFailed: Boolean = false) : LoadState<T>
 }
 
 internal sealed interface ChartContent {
@@ -121,6 +125,7 @@ internal fun StrategyLibraryApp(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StrategyList(
     modifier: Modifier,
@@ -156,16 +161,17 @@ private fun StrategyList(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    label = { Text("Search strategies or instruments") },
+                    label = { Text("Search", maxLines = 1) },
+                    leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
                     singleLine = true,
                 )
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        sourceLabel(data),
-                        Modifier.weight(1f),
+                        sourceLabel(data, libraryState.lastRefreshFailed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -228,8 +234,8 @@ private fun StrategyCard(entry: StrategyEntry, signalChanged: Boolean, onOpen: (
         summary = listOfNotNull(
             if (signalChanged) "Signal changed: ${entry.signalLabel}" else entry.signalLabel,
             entry.selection?.sharpe?.let { "Sharpe ${number(it)}" },
-            "View evidence →".takeIf { entry.chartPath != null },
         ).joinToString(" · "),
+        hasEquityCurve = entry.chartPath != null,
         onOpen = onOpen,
     )
 }
@@ -249,9 +255,20 @@ private fun StrategyDetail(
     LaunchedEffect(bookmarkId, mark, library.isSnapshot) {
         if (!library.isSnapshot) saved.markSeen(bookmarkId, mark)
     }
-    TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp)) {
-        Text("‹  Strategy Library")
+    var about by rememberSaveable(entry.id) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = onBack) { Text("‹  Strategy Library") }
+        }
+        IconButton(
+            onClick = { about = true },
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                contentDescription = "About strategy and instrument"
+            },
+        ) { InterfaceIcon(InterfaceGlyph.Info) }
+        BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
     }
+    if (about) StrategyAboutSheet(entry) { about = false }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -273,7 +290,6 @@ private fun StrategyDetail(
                 Text(entry.instrument, style = MaterialTheme.typography.titleMedium)
                 PublishedSignal(entry)
                 Text(sourceLabel(library), style = MaterialTheme.typography.bodySmall)
-                BookmarkButton(saved.contains(bookmarkId)) { saved.toggle(bookmarkId, mark) }
             }
         }
         val chartPath = entry.chartPath
@@ -399,9 +415,13 @@ internal fun RetryMessage(message: String, onRetry: () -> Unit) {
     }
 }
 
-private fun sourceLabel(library: StrategyLibrary): String {
-    val source = if (library.isSnapshot) "Bundled snapshot" else "Published library"
-    return "$source · Data through ${library.dataAsOf}"
+private fun sourceLabel(library: StrategyLibrary, lastRefreshFailed: Boolean = false): String {
+    val date = "Data through ${library.dataAsOf}"
+    return when {
+        library.isSnapshot -> "Bundled snapshot · $date"
+        lastRefreshFailed -> "Cached data · $date"
+        else -> date
+    }
 }
 
 private fun number(value: Double): String =

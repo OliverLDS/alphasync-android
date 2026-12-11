@@ -114,6 +114,7 @@ internal fun ArenaScreen(
                                 row.maxDrawdown?.let { "Drawdown ${percent(it)}" },
                                 change,
                             ).joinToString(" · "),
+                            hasEquityCurve = row.chartPath != null,
                             onOpen = {
                                 chartBegan = System.nanoTime()
                                 openCatalog = data

@@ -1,6 +1,7 @@
 package com.alphasync.android
 
 import java.io.IOException
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -33,6 +34,46 @@ class StrategyLibraryTest {
         assertTrue(library.entries.any { it.instrument == "Multi-asset portfolio" })
         assertNull(library.entries.last().chartPath)
         assertSvgCharts(repository, library)
+    }
+
+    @Test
+    fun joinsAboutContentByPublishedIdsAndKeepsLegacyEntriesUsable() {
+        for (tab in LibraryTab.entries) {
+            val path = if (tab == LibraryTab.DAILY) SNAPSHOT_DAILY_PATH else FOUR_HOUR_PATH
+            val json = JSONObject(snapshot.read(path).decodeToString())
+            val entries = json.getJSONArray("entries")
+            val row = (0 until entries.length()).map(entries::getJSONObject)
+                .first { it.optString("scope") != "multi_asset" }
+            val id = row.getString("id")
+            row.put("instrument_id", "example.asset")
+            val strategies = json.getJSONArray("strategy_definitions")
+            (0 until strategies.length()).map(strategies::getJSONObject)
+                .single { it.getString("id") == row.getString("strategy_id") }
+                .put("summary", "Published strategy summary")
+            val definition = JSONObject()
+                .put(if (tab == LibraryTab.DAILY) "id" else "instrument_id", "example.asset")
+                .put("display_name", "Published instrument name")
+                .put("instrument_type", "example_type")
+                .put("quote_currency", "USD")
+                .put(if (tab == LibraryTab.DAILY) "price_data_rule" else "data_rule", "Completed bars only")
+            if (tab == LibraryTab.DAILY) definition.put("description", "Published instrument description")
+            json.put("asset_definitions", JSONArray().put(definition))
+            fun library() = parseLibrary(json.toString(), tab, path, true)
+            val entry = library().entries.single { it.id == id }
+            assertEquals("Published strategy summary", entry.strategySummary)
+            assertEquals(
+                InstrumentDefinition("Published instrument name",
+                    if (tab == LibraryTab.DAILY) "Published instrument description" else null,
+                    "example_type", "USD", "Completed bars only"),
+                entry.instrumentDefinition,
+            )
+            library().entries.filter { it.instrument == "Multi-asset portfolio" }
+                .forEach { assertNull(it.instrumentDefinition) }
+            json.remove("strategy_definitions")
+            json.remove("asset_definitions")
+            assertNull(library().entries.single { it.id == id }.strategySummary)
+            assertNull(library().entries.single { it.id == id }.instrumentDefinition)
+        }
     }
 
     @Test

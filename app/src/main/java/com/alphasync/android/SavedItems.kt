@@ -3,11 +3,17 @@ package com.alphasync.android
 import android.content.SharedPreferences
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -71,5 +77,12 @@ internal fun SavedFilter(selected: Boolean, toggle: () -> Unit) {
 
 @Composable
 internal fun BookmarkButton(saved: Boolean, toggle: () -> Unit) {
-    TextButton(onClick = toggle) { Text(if (saved) "Remove bookmark" else "Bookmark") }
+    IconToggleButton(
+        checked = saved,
+        onCheckedChange = { toggle() },
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+            contentDescription = if (saved) "Remove bookmark" else "Bookmark"
+            stateDescription = if (saved) "Saved" else "Not saved"
+        },
+    ) { InterfaceIcon(InterfaceGlyph.Bookmark, filled = saved) }
 }

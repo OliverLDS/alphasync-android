@@ -4,9 +4,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -28,6 +35,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import java.io.IOException
 import org.junit.Rule
 import org.junit.Test
@@ -118,7 +126,7 @@ class StrategyLibraryUiTest {
         val repository = StrategyLibraryRepository(published = published, snapshot = AssetSource(::readFixture))
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
         compose.onNodeWithText("4H").performClick()
-        val publishedDate = "Published library · Data through 2026-12-06"
+        val publishedDate = "Data through 2026-12-06"
         awaitText(publishedDate)
         val chart = hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         compose.onNode(chart).performClick()
@@ -257,17 +265,54 @@ class StrategyLibraryUiTest {
         val other = "Federal Reserve Balance-Sheet Mirror Board"
         awaitText(pilot)
         compose.onNodeWithText(pilot).performClick()
-        compose.onNodeWithText("Bookmark").performClick()
-        compose.onNodeWithText("Remove bookmark").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Bookmark").assertIsOff().performClick()
+        compose.onNodeWithContentDescription("Remove bookmark").assertIsOn().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Saved"),
+        )
         compose.onNodeWithText("‹ Research Library").performClick()
         compose.onNodeWithText("Saved").performClick().assertIsSelected()
         compose.onNodeWithText(pilot).assertIsDisplayed()
         compose.onNodeWithText(other).assertDoesNotExist()
 
         compose.onNodeWithText(pilot).performClick()
-        compose.onNodeWithText("Remove bookmark").performClick()
+        compose.onNodeWithContentDescription("Remove bookmark").assertIsOn().performClick()
         compose.onNodeWithText("‹ Research Library").performClick()
         compose.onNodeWithText("No bookmarked plots yet").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h873dp")
+    fun compactSearchAndAboutRemainAccessibleAtLargerText() {
+        val bundled = AssetSource(::readFixture)
+        val repository = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme { StrategyLibraryApp(repository) }
+            }
+        }
+        awaitText("Bundled snapshot · Data through 2026-12-04")
+        compose.onNodeWithText("Search").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("GLD")
+        val row = hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")
+        compose.onNode(row).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.StateDescription, "Equity curve available",
+        )).performClick()
+        compose.onNodeWithText("GLD").assertIsDisplayed()
+        val about = compose.onNodeWithContentDescription("About strategy and instrument")
+        val bookmark = compose.onNodeWithContentDescription("Bookmark").assertIsOff()
+        for (control in listOf(about, bookmark)) {
+            val bounds = control.assertHasClickAction().getUnclippedBoundsInRoot()
+            assertTrue(bounds.width >= 48.dp && bounds.height >= 48.dp)
+        }
+        about.performClick()
+        awaitText("About")
+        compose.onNodeWithText("Strategy").assertExists()
+        compose.onNodeWithText("Instrument").assertExists()
+        compose.onNodeWithText("No published strategy summary.").assertExists()
+        compose.onNodeWithText("No published instrument details.").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        about.assertIsDisplayed()
     }
 
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->

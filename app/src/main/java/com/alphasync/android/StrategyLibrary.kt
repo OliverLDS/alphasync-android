@@ -34,11 +34,21 @@ data class StrategyEntry(
     val pointsPath: String? = null,
     val overviewPath: String? = null,
     val chartDataAsOf: String? = null,
+    val strategySummary: String? = null,
+    val instrumentDefinition: InstrumentDefinition? = null,
 ) {
     internal val signalLabel: String?
         get() = signal?.trim()?.takeUnless { it.isBlank() || it.equals("na", ignoreCase = true) }
             ?.replaceFirstChar { it.titlecase() }
 }
+
+data class InstrumentDefinition(
+    val name: String?,
+    val description: String?,
+    val type: String?,
+    val quoteCurrency: String?,
+    val dataRule: String?,
+)
 
 data class SelectionMetrics(
     val seasons: List<String>,
@@ -169,14 +179,16 @@ internal fun parseLibrary(
         LibraryTab.FOUR_HOUR -> "$FOUR_HOUR_ROOT/equity-curves/"
     }
     val supportsPoints = root.optString("curve_points_schema_version") == "1.0"
-    val names = root.getJSONArray("strategy_definitions").objects().associate { definition ->
-        definition.getString("id") to definition.stringOrNull("display_name")
-    }
+    val definitions = root.definitions("strategy_definitions", "id")
+    val instruments = root.definitions("asset_definitions", "instrument_id", "id")
     val rankedIds = root.getJSONObject("ranking").getJSONArray("highlighted_entry_ids").strings()
     val ranks = rankedIds.withIndex().associate { (index, id) -> id to index + 1 }
     val entries = root.getJSONArray("entries").objects().map { row ->
         val id = row.getString("id")
         val strategyId = row.getString("strategy_id")
+        val definition = definitions[strategyId]
+        val multiAsset = row.optString("scope") == "multi_asset"
+        val instrument = if (multiAsset) null else row.stringOrNull("instrument_id")?.let(instruments::get)
         val rank = ranks[id]
         val curve = row.stringOrNull("equity_curve")
         if (row.getString("timeframe") != tab.timeframe ||
@@ -203,8 +215,8 @@ internal fun parseLibrary(
         } else null
         StrategyEntry(
             id = id,
-            name = row.stringOrNull("display_name") ?: names[strategyId] ?: strategyId,
-            instrument = if (row.optString("scope") == "multi_asset") "Multi-asset portfolio"
+            name = row.stringOrNull("display_name") ?: definition?.stringOrNull("display_name") ?: strategyId,
+            instrument = if (multiAsset) "Multi-asset portfolio"
                 else row.getString("canonical_symbol"),
             family = row.stringOrNull("strategy_family"),
             signal = row.stringOrNull("current_signal"),
@@ -214,6 +226,16 @@ internal fun parseLibrary(
             overviewPath = overviewPath,
             chartDataAsOf = row.stringOrNull("chart_data_as_of")?.let {
                 runCatching { LocalDate.parse(it).toString() }.getOrNull()
+            },
+            strategySummary = definition?.stringOrNull("summary"),
+            instrumentDefinition = instrument?.let {
+                InstrumentDefinition(
+                    name = it.stringOrNull("display_name"),
+                    description = it.stringOrNull("description"),
+                    type = it.stringOrNull("instrument_type"),
+                    quoteCurrency = it.stringOrNull("quote_currency"),
+                    dataRule = it.stringOrNull("data_rule") ?: it.stringOrNull("price_data_rule"),
+                )
             },
             selection = metrics?.takeIf { it.optBoolean("available") }?.let {
                 val seasons = it.optJSONArray("completed_season_ids") ?: row.optJSONArray("ranking_seasons")
@@ -242,6 +264,17 @@ internal fun parseLibrary(
         entries = entries.sortedBy { it.highlightRank ?: Int.MAX_VALUE },
         isSnapshot = isSnapshot,
     )
+}
+
+private fun JSONObject.definitions(key: String, idField: String, legacyId: String? = null): Map<String, JSONObject> {
+    val rows = optJSONArray(key) ?: return emptyMap()
+    return buildMap {
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            val id = row.stringOrNull(idField) ?: legacyId?.let(row::stringOrNull) ?: continue
+            put(id, row)
+        }
+    }
 }
 
 private fun JSONObject.stringOrNull(key: String): String? =

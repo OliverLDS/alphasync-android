@@ -1,0 +1,58 @@
+package com.alphasync.android
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.dp
+
+internal enum class InterfaceGlyph { Search, Chart, Info, Bookmark }
+
+@Composable
+internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(24.dp)) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            val stroke = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            when (glyph) {
+                InterfaceGlyph.Search -> {
+                    drawCircle(color, 6f, Offset(10.5f, 10.5f), style = stroke)
+                    drawLine(color, Offset(15f, 15f), Offset(20f, 20f), 1.8f, StrokeCap.Round)
+                }
+                InterfaceGlyph.Chart -> drawPath(Path().apply {
+                    moveTo(3.5f, 4f)
+                    lineTo(3.5f, 20f)
+                    lineTo(20.5f, 20f)
+                    moveTo(7f, 15f)
+                    lineTo(11f, 10f)
+                    lineTo(15f, 12.5f)
+                    lineTo(20f, 6f)
+                }, color, style = stroke)
+                InterfaceGlyph.Info -> {
+                    drawCircle(color, 9f, Offset(12f, 12f), style = stroke)
+                    drawCircle(color, 1f, Offset(12f, 7.8f))
+                    drawLine(color, Offset(12f, 11f), Offset(12f, 16.3f), 1.8f, StrokeCap.Round)
+                }
+                InterfaceGlyph.Bookmark -> {
+                    val shape = Path().apply {
+                        moveTo(6f, 4f)
+                        lineTo(18f, 4f)
+                        lineTo(18f, 20f)
+                        lineTo(12f, 16f)
+                        lineTo(6f, 20f)
+                        close()
+                    }
+                    if (filled) drawPath(shape, color)
+                    drawPath(shape, color, style = stroke)
+                }
+            }
+        }
+    }
+}

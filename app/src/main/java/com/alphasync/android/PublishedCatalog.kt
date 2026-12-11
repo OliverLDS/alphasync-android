@@ -19,6 +19,8 @@ internal class PublishedCatalog<T : Any>(
     private val refreshLock = Any()
     @Volatile private var loaded: T? = null
     private var refreshAfter: Long? = null
+    @Volatile var lastRefreshFailed: Boolean = false
+        private set
 
     /** Called off the main thread. The last validated catalog includes its exact release path. */
     fun current(): T = loaded ?: synchronized(stateLock) {
@@ -35,12 +37,15 @@ internal class PublishedCatalog<T : Any>(
             val header = "${document.path}\n".encodeToByteArray()
             disk.writeDisk(key, header + document.bytes)
             synchronized(stateLock) { loaded = model }
+            lastRefreshFailed = false
             refreshAfter = now() + 60_000
             model
         } catch (_: IOException) {
+            lastRefreshFailed = true
             refreshAfter = now() + 15_000
             current()
         } catch (_: JSONException) {
+            lastRefreshFailed = true
             refreshAfter = now() + 15_000
             current()
         }

@@ -22,15 +22,15 @@ internal fun <T : Any> rememberCatalogState(catalog: PublishedCatalog<T>, refres
     return produceState<LoadState<T>>(LoadState.Loading, catalog, refresh, resume) {
         val force = refresh != lastRefresh
         lastRefresh = refresh
-        val cached = withContext(Dispatchers.IO) { catalogResult(catalog::current) }
+        val cached = withContext(Dispatchers.IO) { catalogResult(catalog, catalog::current) }
         value = cached
-        val updated = withContext(Dispatchers.IO) { catalogResult { catalog.refresh(force) } }
+        val updated = withContext(Dispatchers.IO) { catalogResult(catalog) { catalog.refresh(force) } }
         if (updated is LoadState.Ready || cached is LoadState.Failed) value = updated
     }
 }
 
-private inline fun <T> catalogResult(read: () -> T): LoadState<T> = try {
-    LoadState.Ready(read())
+private inline fun <T : Any> catalogResult(catalog: PublishedCatalog<T>, read: () -> T): LoadState<T> = try {
+    LoadState.Ready(read(), catalog.lastRefreshFailed)
 } catch (_: IOException) {
     LoadState.Failed
 } catch (_: JSONException) {
