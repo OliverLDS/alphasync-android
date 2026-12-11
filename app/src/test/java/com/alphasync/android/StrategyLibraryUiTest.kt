@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -308,10 +309,14 @@ class StrategyLibraryUiTest {
         }
         about.performClick()
         awaitText("About")
-        compose.onNodeWithText("Strategy").assertExists()
-        compose.onNodeWithText("Instrument").assertExists()
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        val sheet = compose.onNodeWithTag("strategy-about-content")
+        compose.onNode(hasText("Strategy") and heading).assertExists()
         compose.onNodeWithText("No published strategy summary.").assertExists()
-        compose.onNodeWithText("No published instrument details.").assertExists()
+        sheet.performScrollToNode(hasText("No published instrument details."))
+        compose.onNode(hasText("Instrument") and heading).assertExists()
+        compose.onNodeWithText("No published instrument details.").assertIsDisplayed()
+        sheet.performScrollToNode(hasText("Close"))
         compose.onNodeWithText("Close").performClick()
         about.assertIsDisplayed()
     }
