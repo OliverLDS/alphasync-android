@@ -8,11 +8,11 @@ name: Android local-signing test kit
       first_version_code:
         description: Initial install version code
         type: number
-        default: 25
+        default: 27
       version:
         description: Base version name for this test pair
         type: string
-        default: '0.8.0'
+        default: '0.8.1'
 
 permissions:
   contents: read
@@ -38,8 +38,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Build the installation and update APKs
         env:
-          FIRST_CODE: ${{ inputs.first_version_code || 25 }}
-          RELEASE_VERSION: ${{ inputs.version || '0.8.0' }}
+          FIRST_CODE: ${{ inputs.first_version_code || 27 }}
+          RELEASE_VERSION: ${{ inputs.version || '0.8.1' }}
         run: |
           [[ "$FIRST_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]

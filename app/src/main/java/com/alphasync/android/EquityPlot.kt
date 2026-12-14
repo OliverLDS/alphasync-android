@@ -68,15 +68,14 @@ internal fun EquityPlot(
     series: EquitySeries,
     title: String,
     loadFull: (suspend () -> EquitySeries?)? = null,
-    dashBenchmark: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PlotLegend(series, dashBenchmark) }
+            Box(Modifier.weight(1f)) { PlotLegend(series) }
             FullscreenButton(expanded = false) { expanded = true }
         }
-        PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp), dashBenchmark = dashBenchmark)
+        PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp))
     }
     if (expanded) {
         Dialog(
@@ -110,7 +109,7 @@ internal fun EquityPlot(
                         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         FullscreenButton(expanded = true) { expanded = false }
                     }
-                    PlotLegend(expandedSeries, dashBenchmark)
+                    PlotLegend(expandedSeries)
                     PlotWithAxes(
                         expandedSeries,
                         window,
@@ -122,7 +121,6 @@ internal fun EquityPlot(
                                 }
                             }
                         },
-                        dashBenchmark = dashBenchmark,
                     )
                     when (full) {
                         FullChart.Loading -> Text("Loading full detail…", style = MaterialTheme.typography.bodySmall)
@@ -196,7 +194,7 @@ internal data class ChartWindow(val start: Float = 0f, val length: Float = 1f) {
 }
 
 @Composable
-private fun PlotLegend(series: EquitySeries, dashBenchmark: Boolean) {
+private fun PlotLegend(series: EquitySeries) {
     Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (line in series.lines) {
             val strategy = line.role == "evaluated_1"
@@ -205,7 +203,7 @@ private fun PlotLegend(series: EquitySeries, dashBenchmark: Boolean) {
                 Canvas(Modifier.width(18.dp).height(3.dp)) {
                     val y = size.height / 2
                     drawLine(color, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(),
-                        pathEffect = if (!strategy && dashBenchmark) benchmarkDash() else null)
+                        pathEffect = if (strategy) null else benchmarkDash())
                 }
                 Text(
                     if (strategy) "Strategy" else line.label.substringAfterLast(" | "),
@@ -226,7 +224,6 @@ private fun PlotWithAxes(
     window: ChartWindow,
     modifier: Modifier,
     plotGesture: Modifier = Modifier,
-    dashBenchmark: Boolean = false,
 ) {
     val low = if (series.low == series.high) series.low * 0.95 else series.low
     val high = if (series.low == series.high) series.high * 1.05 else series.high
@@ -288,7 +285,7 @@ private fun PlotWithAxes(
                             Log.d("AlphaSyncChart", "path_prepare_ms=${(System.nanoTime() - started) / 1_000_000}")
                         }
                         val curveStroke = Stroke(2.dp.toPx())
-                        val benchmarkStroke = if (dashBenchmark) Stroke(2.dp.toPx(), pathEffect = benchmarkDash()) else curveStroke
+                        val benchmarkStroke = Stroke(2.dp.toPx(), pathEffect = benchmarkDash())
                         onDrawBehind {
                             repeat(4) { index ->
                                 val y = index * size.height / 3

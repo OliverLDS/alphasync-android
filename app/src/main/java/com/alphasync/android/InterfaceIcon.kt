@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
-internal enum class InterfaceGlyph { Search, Chart, Info, Bookmark, Refresh }
+internal enum class InterfaceGlyph { Search, Chart, Info, Bookmark, Refresh, Sort }
 
 @Composable
 internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
@@ -40,6 +40,19 @@ internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
                     drawCircle(color, 1f, Offset(12f, 7.8f))
                     drawLine(color, Offset(12f, 11f), Offset(12f, 16.3f), 1.8f, StrokeCap.Round)
                 }
+                InterfaceGlyph.Sort -> drawPath(Path().apply {
+                    moveTo(4f, 6f)
+                    lineTo(13f, 6f)
+                    moveTo(4f, 11f)
+                    lineTo(11f, 11f)
+                    moveTo(4f, 16f)
+                    lineTo(8f, 16f)
+                    moveTo(17f, 5f)
+                    lineTo(17f, 19f)
+                    moveTo(13f, 15f)
+                    lineTo(17f, 19f)
+                    lineTo(21f, 15f)
+                }, color, style = stroke)
                 InterfaceGlyph.Refresh -> {
                     drawPath(Path().apply {
                         moveTo(19.5f, 9f)

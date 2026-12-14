@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,10 +37,17 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.io.IOException
@@ -71,6 +83,16 @@ private data class StrategyListEntry(
     val bookmarkId: String get() = strategyBookmarkId(tab, entry.id)
 }
 
+private enum class StrategyOrder(val label: String, val comparator: Comparator<StrategyListEntry>) {
+    Name("Strategy name", compareBy(String.CASE_INSENSITIVE_ORDER) { it.entry.name }),
+    Sharpe("Sharpe (highest first)", compareByDescending { it.entry.selection?.sharpe }),
+    Instrument("Instrument (A–Z)", compareBy(String.CASE_INSENSITIVE_ORDER) { it.entry.instrument }),
+}
+
+private val strategyTieOrder = StrategyOrder.Name.comparator
+    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.entry.instrument }
+    .thenBy { it.bookmarkId }
+
 @Composable
 internal fun StrategyLibraryApp(
     repository: StrategyLibraryRepository,
@@ -89,11 +111,7 @@ internal fun StrategyLibraryApp(
         states.flatMap { (tab, state) ->
             val library = (state as? LoadState.Ready)?.value ?: return@flatMap emptyList()
             library.entries.map { StrategyListEntry(tab, library, it) }
-        }.sortedWith(
-            compareBy<StrategyListEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.entry.name }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.entry.instrument }
-                .thenBy { it.bookmarkId },
-        )
+        }
     }
 
     val detail = openEntry ?: entries.find { it.bookmarkId == selectedId }
@@ -165,49 +183,73 @@ private fun StrategyList(
     openEntry: (StrategyListEntry) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var order by rememberSaveable { mutableStateOf(StrategyOrder.Name) }
     val listState = rememberLazyListState()
     val refreshState = when {
         states.values.all { it is LoadState.Failed } -> LoadState.Failed
         states.values.any { it is LoadState.Loading } -> LoadState.Loading
         else -> LoadState.Ready(Unit, refreshing = states.values.any { it is LoadState.Ready && it.refreshing })
     }
-    val terms = query.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
-    val shown = entries.filter { (tab, _, entry) ->
-        val searchable = "${entry.name} ${entry.instrument} ${tab.strategyLabel}"
-        terms.all { searchable.contains(it, ignoreCase = true) }
+    val terms = remember(query) { query.trim().split(Regex("\\s+")).filter(String::isNotEmpty) }
+    val shown = remember(entries, terms, order) {
+        entries.filter { (tab, _, entry) ->
+            val searchable = "${entry.name} ${entry.instrument} ${tab.strategyLabel}"
+            terms.all { searchable.contains(it, ignoreCase = true) }
+        }.sortedWith(order.comparator.then(strategyTieOrder))
     }
+    val notices = states.entries.mapNotNull { (tab, state) ->
+        when {
+            state !is LoadState.Ready -> null
+            state.value.isSnapshot -> "Bundled snapshot" to tab.strategyLabel
+            state.lastRefreshFailed -> "Cached data" to tab.strategyLabel
+            else -> null
+        }
+    }.groupBy({ it.first }, { it.second })
     Column(modifier.fillMaxSize()) {
         ResearchHeading("Strategy", action = { RefreshButton("Strategy", refreshState, refresh) })
-        OutlinedTextField(
-            value = query,
-            onValueChange = {
-                query = it
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    listState.requestScrollToItem(0)
+                },
+                modifier = Modifier.weight(1f),
+                label = { Text("Search", maxLines = 1) },
+                leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
+                singleLine = true,
+            )
+            StrategySortMenu(order) {
+                order = it
                 listState.requestScrollToItem(0)
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            label = { Text("Search", maxLines = 1) },
-            leadingIcon = { InterfaceIcon(InterfaceGlyph.Search) },
-            singleLine = true,
-        )
+            }
+        }
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             state = listState,
             contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item("sources") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for ((tab, state) in states) {
-                        when (state) {
-                            LoadState.Loading -> LoadingIndicator("Loading ${tab.strategyLabel} strategies")
-                            LoadState.Failed -> RetryMessage("${tab.strategyLabel} strategies unavailable") { retry(tab) }
-                            is LoadState.Ready -> Text(
-                                "${tab.strategyLabel} · ${sourceLabel(state.value, state.lastRefreshFailed)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+            for ((tab, state) in states) {
+                when (state) {
+                    LoadState.Loading -> item(tab) { LoadingIndicator("Loading ${tab.strategyLabel} strategies") }
+                    LoadState.Failed -> item(tab) {
+                        RetryMessage("${tab.strategyLabel} strategies unavailable") { retry(tab) }
                     }
+                    is LoadState.Ready -> Unit
+                }
+            }
+            for ((notice, labels) in notices) {
+                item(notice) {
+                    Text(
+                        "${labels.joinToString(", ")} · $notice",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             if (shown.isEmpty() && states.values.any { it is LoadState.Ready } &&
@@ -231,11 +273,49 @@ private fun StrategyList(
 }
 
 @Composable
+private fun StrategySortMenu(order: StrategyOrder, onChange: (StrategyOrder) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                contentDescription = "Sort strategies"
+                stateDescription = order.label
+            },
+        ) { InterfaceIcon(InterfaceGlyph.Sort) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in StrategyOrder.entries) {
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    leadingIcon = { RadioButton(selected = order == option, onClick = null) },
+                    modifier = Modifier.semantics { selected = order == option },
+                    onClick = {
+                        expanded = false
+                        onChange(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun signalColor(signal: String?): Color {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    return when {
+        signal.equals("Long", ignoreCase = true) -> if (dark) Color(0xFF8DE0BE) else Color(0xFF176244)
+        signal.equals("Short", ignoreCase = true) -> if (dark) Color(0xFFFFB4A9) else Color(0xFF9E2920)
+        else -> colors.onSurfaceVariant
+    }
+}
+
+@Composable
 private fun PublishedSignal(entry: StrategyEntry) {
     val signal = entry.signalLabel
     Text(
         signal?.let { "Current signal · $it" } ?: "Current signal unavailable",
-        color = if (signal == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        color = signalColor(signal),
         style = MaterialTheme.typography.labelLarge,
     )
 }
@@ -251,14 +331,31 @@ private fun StrategyCard(
     timeframeLabel: String?,
     onOpen: () -> Unit,
 ) {
+    val signal = entry.signalLabel
+    val sharpe = entry.selection?.sharpe
+    val color = signalColor(signal)
     ResearchEntryCard(
         title = entry.name,
         badge = timeframeLabel,
         subtitle = listOfNotNull(entry.instrument, entry.family?.replace('_', ' ')).joinToString(" · "),
-        summary = listOfNotNull(
-            if (signalChanged) "Signal changed: ${entry.signalLabel}" else entry.signalLabel,
-            entry.selection?.sharpe?.let { "Sharpe ${number(it)}" },
-        ).joinToString(" · "),
+        summaryContent = {
+            if (signal != null || sharpe != null) {
+                Text(
+                    buildAnnotatedString {
+                        if (signal != null) {
+                            withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) {
+                                append(if (signalChanged) "Signal changed: $signal" else signal)
+                            }
+                        }
+                        if (sharpe != null) {
+                            if (signal != null) append(" · ")
+                            append("Sharpe ${number(sharpe)}")
+                        }
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        },
         hasEquityCurve = entry.chartPath != null,
         onOpen = onOpen,
     )
@@ -319,10 +416,10 @@ internal fun StrategyDetail(
             item { Text("No equity curve is published for this entry", style = MaterialTheme.typography.bodyMedium) }
         }
         item {
-            SectionTitle("Selection metrics")
+            SectionTitle("Metrics")
             val metrics = entry.selection
             if (metrics == null) {
-                Text("Selection metrics are unavailable")
+                Text("Metrics unavailable")
             } else {
                 MetricTable(metrics)
             }
@@ -339,7 +436,7 @@ private fun SectionTitle(title: String) {
 private fun MetricTable(metrics: SelectionMetrics) {
     if (metrics.seasons.isNotEmpty()) {
         Text(
-            "Completed selection seasons · ${metrics.seasons.joinToString(", ")}",
+            "Seasons · ${metrics.seasons.joinToString(", ")}",
             Modifier.padding(top = 4.dp, bottom = 8.dp),
             style = MaterialTheme.typography.bodySmall,
         )

@@ -146,8 +146,8 @@ internal fun ArenaDetail(
             item {
                 AboutSection("AI Arena", seasonLabel(snapshot)) {
                     Text("Paper simulation")
-                    Text("Season started ${snapshot.startedOn}")
-                    Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed))
+                    Text("Start · ${snapshot.startedOn}")
+                    Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed, concise = true))
                     Text("Benchmark: passive equal-dollar buy-and-hold.")
                 }
             }
@@ -170,8 +170,11 @@ internal fun ArenaDetail(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(competitor.typeLabel, style = MaterialTheme.typography.titleMedium)
-                    Text("Paper simulation · Season started ${snapshot.startedOn}", style = MaterialTheme.typography.bodySmall)
-                    Text(arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed), style = MaterialTheme.typography.bodySmall)
+                    Text("Paper simulation · Start · ${snapshot.startedOn}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        arenaSource(snapshot, competitor.dataAsOf, lastRefreshFailed, concise = true),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             item {
@@ -239,7 +242,7 @@ private fun ArenaChart(
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
         is LoadState.Ready -> Column(frame) {
             when (val chart = state.value) {
-                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name, dashBenchmark = true)
+                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name)
                 is ChartContent.Svg -> PublishedSvgViewer(chart.bitmap, competitor.name, "${competitor.name} equity curve")
             }
         }
@@ -283,12 +286,19 @@ private fun seasonLabel(snapshot: ArenaSnapshot): String =
     snapshot.seasonId.replace('-', ' ').replaceFirstChar { it.titlecase() }
 
 
-internal fun arenaSource(snapshot: ArenaSnapshot, date: String, lastRefreshFailed: Boolean = false): String =
-    when {
-        snapshot.isSnapshot -> "Bundled snapshot · Data through $date"
-        lastRefreshFailed -> "Cached data · Data through $date"
-        else -> "Data through $date"
+internal fun arenaSource(
+    snapshot: ArenaSnapshot,
+    date: String,
+    lastRefreshFailed: Boolean = false,
+    concise: Boolean = false,
+): String {
+    val data = if (concise) "Data · $date" else "Data through $date"
+    return when {
+        snapshot.isSnapshot -> "Bundled snapshot · $data"
+        lastRefreshFailed -> "Cached data · $data"
+        else -> data
     }
+}
 
 
 internal fun arenaBookmarkId(id: String): String = "arena/$id"

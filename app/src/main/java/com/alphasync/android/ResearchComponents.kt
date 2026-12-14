@@ -58,6 +58,7 @@ internal fun ResearchEntryCard(
     summary: String = "",
     thumbnail: (@Composable () -> Unit)? = null,
     hasEquityCurve: Boolean = false,
+    summaryContent: (@Composable () -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
     Card(
@@ -85,7 +86,8 @@ internal fun ResearchEntryCard(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.labelLarge)
+                if (summaryContent != null) summaryContent()
+                else if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.labelLarge)
             }
             if (hasEquityCurve) InterfaceIcon(InterfaceGlyph.Chart)
         }

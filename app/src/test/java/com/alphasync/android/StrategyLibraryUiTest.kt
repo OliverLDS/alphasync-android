@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -72,8 +73,9 @@ class StrategyLibraryUiTest {
         )
         val saved = SavedItems()
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository, saved) } }
-        awaitText("1D · Bundled snapshot · 2026-12-04")
-        awaitText("4H · Bundled snapshot · 2026-12-06")
+        awaitText("1D, 4H · Bundled snapshot")
+        compose.onNodeWithText("2026-12-04", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2026-12-06", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Strategy").assertIsDisplayed()
         compose.onNodeWithText("Monitor").assertDoesNotExist()
         compose.onNodeWithText("Highlighted", substring = true).assertDoesNotExist()
@@ -162,17 +164,21 @@ class StrategyLibraryUiTest {
         )
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
         awaitText("1D strategies unavailable")
-        awaitText("4H · Data · 2026-12-06")
         compose.onNode(hasSetTextAction()).performTextInput("ETH 4H")
-        compose.onNode(
-            hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
-        ).performClick()
+        val fourHourRow = hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
+        compose.waitUntil(timeoutMillis = 15_000) { compose.onAllNodes(fourHourRow).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(fourHourRow).performClick()
         awaitText("Chart · 2026-12-06")
         compose.onNodeWithText("Data · 2026-12-06").assertIsDisplayed()
         compose.onNodeWithText("‹  Strategy").performClick()
         dailyUnavailable.set(false)
         compose.onNodeWithText("Retry").performClick()
-        awaitText("1D · Data · 2026-12-04")
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("GLD")
+        val dailyRow = hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")
+        compose.waitUntil(timeoutMillis = 15_000) { compose.onAllNodes(dailyRow).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(dailyRow).performClick()
+        compose.onNodeWithText("Data · 2026-12-04").assertIsDisplayed()
         assertEquals(2, reads.count { it == DAILY_POINTER_PATH })
         assertEquals(1, reads.count { it == FOUR_HOUR_PATH })
     }
@@ -193,8 +199,8 @@ class StrategyLibraryUiTest {
         }
         val repository = StrategyLibraryRepository(published = published, snapshot = AssetSource(::readFixture))
         compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
-        awaitText("1D · Data · 2026-12-04")
-        awaitText("4H · Data · 2026-12-06")
+        val refreshReady = hasContentDescription("Refresh Strategy")
+        compose.waitUntil(timeoutMillis = 15_000) { compose.onAllNodes(refreshReady).fetchSemanticsNodes().isNotEmpty() }
         val chart = hasClickAction() and hasText("ETH/USDT-PERP", substring = true) and hasText("Adaptive Momentum")
         compose.onNode(chart).performClick()
         awaitText("Equity multiple")
@@ -203,8 +209,7 @@ class StrategyLibraryUiTest {
         offline.set(true)
         compose.onNodeWithText("‹  Strategy").performClick()
         compose.onNodeWithContentDescription("Refresh Strategy").performClick()
-        awaitText("1D · Cached data · 2026-12-04")
-        awaitText("4H · Cached data · 2026-12-06")
+        awaitText("1D, 4H · Cached data")
         assertEquals(setOf(DAILY_POINTER_PATH, FOUR_HOUR_PATH), offlineReads.toSet())
         compose.onNode(chart).performClick()
         awaitText("Equity multiple")
@@ -229,6 +234,9 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Bundled snapshot · Data through 2026-12-07").assertIsDisplayed()
         compose.onNodeWithText("Equal Weight").assertDoesNotExist()
         compose.onNode(hasClickAction() and hasText("Season rank · #1") and hasText("ChatGPT Risk Aware")).performClick()
+        compose.onNodeWithText("Season started", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Paper simulation · Start · 2026-09-01").assertIsDisplayed()
+        awaitText("Bundled snapshot · Data · 2026-12-07")
         awaitText("Equity multiple")
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand chart").performClick()
@@ -416,8 +424,11 @@ class StrategyLibraryUiTest {
                 MaterialTheme { StrategyLibraryApp(repository) }
             }
         }
-        awaitText("1D · Bundled snapshot · 2026-12-04")
+        awaitText("1D, 4H · Bundled snapshot")
         compose.onNodeWithText("Search").assertIsDisplayed()
+        val sortBounds = compose.onNodeWithContentDescription("Sort strategies")
+            .assertHasClickAction().getUnclippedBoundsInRoot()
+        assertTrue(sortBounds.right - sortBounds.left >= 48.dp && sortBounds.bottom - sortBounds.top >= 48.dp)
         compose.onNode(hasSetTextAction()).performTextInput("GLD")
         val row = hasClickAction() and hasText("GLD", substring = true) and hasText("Buy-and-Hold")
         val evidence = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Equity curve available")
@@ -443,6 +454,36 @@ class StrategyLibraryUiTest {
         about.assertIsDisplayed()
     }
 
+    @Test
+    fun sortMenuChangesTheSearchedRowsAndKeepsTheChoiceAfterBack() {
+        val bundled = AssetSource(::readFixture)
+        val repository = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
+        awaitText("1D, 4H · Bundled snapshot")
+        compose.onNode(hasSetTextAction()).performTextInput("4H")
+        val eth = compose.onNode(
+            hasClickAction() and hasText("Adaptive Momentum") and hasText("ETH/USDT-PERP", substring = true),
+        )
+        val bnb = compose.onNode(
+            hasClickAction() and hasText("Constant Exposure") and hasText("BNB/USDT-PERP", substring = true),
+        )
+        val sol = compose.onNode(
+            hasClickAction() and hasText("Constant Exposure") and hasText("SOL/USDT-PERP", substring = true),
+        )
+        val sort = compose.onNodeWithContentDescription("Sort strategies")
+        sort.performClick()
+        compose.onNodeWithText("Strategy name").assertIsSelected()
+        compose.onNodeWithText("Instrument (A–Z)").performClick()
+        assertTrue(bnb.getUnclippedBoundsInRoot().top < eth.getUnclippedBoundsInRoot().top)
+        sort.performClick()
+        compose.onNodeWithText("Sharpe (highest first)").performClick()
+        assertTrue(eth.getUnclippedBoundsInRoot().top < sol.getUnclippedBoundsInRoot().top)
+        eth.performClick()
+        compose.onNodeWithText("‹  Strategy").performClick()
+        sort.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sharpe (highest first)"))
+        compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
+    }
+
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
         checkNotNull(javaClass.getResourceAsStream("/$name"))
     }
@@ -451,7 +492,8 @@ class StrategyLibraryUiTest {
 
     private fun assertSelectionMetrics() {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Observations"))
-        compose.onNodeWithText("Completed selection seasons · 2023, 2024, 2025").assertExists()
+        compose.onNodeWithText("Metrics").assertExists()
+        compose.onNodeWithText("Seasons · 2023, 2024, 2025").assertExists()
         compose.onNodeWithText("Zero-rate Sortino").assertExists()
         compose.onAllNodesWithText("Final equity", substring = true).assertCountEquals(0)
     }
