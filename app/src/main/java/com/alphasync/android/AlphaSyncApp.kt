@@ -47,6 +47,7 @@ internal fun AlphaSyncApp(
     saved: SavedItems = remember { SavedItems() },
 ) {
     var destinationName by rememberSaveable { mutableStateOf(Destination.LIBRARY.name) }
+    val selectedStrategy = rememberSaveable { mutableStateOf<String?>(null) }
     val destination = Destination.valueOf(destinationName)
     val state = rememberSaveableStateHolder()
     BackHandler(destination != Destination.LIBRARY) { destinationName = Destination.LIBRARY.name }
@@ -64,7 +65,12 @@ internal fun AlphaSyncApp(
                     Row(Modifier.weight(weight)) {
                         NavigationBarItem(
                             selected = screen == destination,
-                            onClick = { destinationName = screen.name },
+                            onClick = {
+                                if (screen == Destination.LIBRARY && screen == destination) {
+                                    selectedStrategy.value = null
+                                }
+                                destinationName = screen.name
+                            },
                             icon = { DestinationIcon(screen) },
                             label = {
                                 Text(
@@ -84,7 +90,7 @@ internal fun AlphaSyncApp(
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
             state.SaveableStateProvider(destinationName) {
                 when (destination) {
-                    Destination.LIBRARY -> StrategyLibraryApp(library, saved)
+                    Destination.LIBRARY -> StrategyLibraryApp(library, saved, selectedStrategy)
                     Destination.ARENA -> ArenaScreen(arena, saved)
                     Destination.RESEARCH -> ResearchScreen(research, saved)
                     Destination.SAVED -> SavedScreen(library, arena, research, saved)

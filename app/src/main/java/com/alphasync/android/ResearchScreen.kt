@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -298,7 +299,7 @@ internal fun ResearchPlotDetail(
 }
 
 @Composable
-private fun ResearchBriefRow(row: BriefRow) {
+internal fun ResearchBriefRow(row: BriefRow) {
     val format = remember {
         NumberFormat.getNumberInstance().apply {
             minimumFractionDigits = 2
@@ -315,15 +316,25 @@ private fun ResearchBriefRow(row: BriefRow) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(row.source, style = MaterialTheme.typography.bodySmall)
-        ResearchMetricTable(
-            listOf(
-                "Latest" to display.latest,
-                "Previous" to display.previous,
-                "Change" to display.change,
-            ),
-            valueWeight = 1.4f,
-            valueDescriptions = display.spokenChange?.let { mapOf("Change" to it) }.orEmpty(),
-        )
+        if (row.previous == null && row.change == null) {
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                Text(
+                    display.latest?.replace("\n", " · ") ?: "Unavailable",
+                    Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        } else {
+            ResearchMetricTable(
+                listOf(
+                    "Latest" to display.latest,
+                    "Previous" to display.previous,
+                    "Change" to display.change,
+                ),
+                valueWeight = 1.4f,
+                valueDescriptions = display.spokenChange?.let { mapOf("Change" to it) }.orEmpty(),
+            )
+        }
     }
 }
 

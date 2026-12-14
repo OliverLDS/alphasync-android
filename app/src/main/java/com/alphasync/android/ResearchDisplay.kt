@@ -1,6 +1,8 @@
 package com.alphasync.android
 
 import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import java.text.NumberFormat
 import kotlin.math.abs
 
@@ -87,9 +89,17 @@ internal data class ResearchPanelAxis(
     val low: String?,
     val unit: String,
     val spokenUnit: String,
-    val exponent: Int = 0,
-    val baseline: String? = null,
-)
+    val exponent: Int,
+    val baseline: String?,
+    private val dataLowFraction: Float,
+    private val dataHighFraction: Float,
+) {
+    fun position(dataFraction: Float): Float =
+        dataLowFraction + dataFraction * (dataHighFraction - dataLowFraction)
+}
+
+private fun decimalExponent(value: BigDecimal): Int =
+    value.precision() - value.scale() - 1
 
 internal fun formatResearchPanelAxis(low: Double, high: Double, rawUnit: String): ResearchPanelAxis {
     val unit = researchDisplayUnit(rawUnit, maxOf(abs(low), abs(high)))
@@ -99,26 +109,41 @@ internal fun formatResearchPanelAxis(low: Double, high: Double, rawUnit: String)
         maximumFractionDigits = 3
         isGroupingUsed = false
     }
-    val zero = format.format(0)
-    fun axis(minimum: BigDecimal, maximum: BigDecimal, exponent: Int): ResearchPanelAxis? {
-        val lower = format.format(minimum)
-        val upper = format.format(maximum)
-        if (lower.length > 8 || upper.length > 8 ||
-            (minimum.signum() != 0 && format.format(minimum.abs()) == zero) ||
-            (maximum.signum() != 0 && format.format(maximum.abs()) == zero) ||
-            (minimum.compareTo(maximum) != 0 && lower == upper)
+    fun axis(
+        minimum: BigDecimal,
+        maximum: BigDecimal,
+        exponent: Int,
+        baseline: String? = null,
+    ): ResearchPanelAxis? {
+        val span = maximum.subtract(minimum)
+        val flat = span.signum() == 0
+        if (flat && maximum.signum() != 0 && decimalExponent(maximum) < -3 ||
+            !flat && decimalExponent(span) < -3
         ) return null
-        return ResearchPanelAxis(upper, lower.takeIf { it != upper }, unit.label, unit.spokenLabel, exponent)
+        val digits = if (flat) 3 else (1 - decimalExponent(span)).coerceIn(0, 3)
+        val lower = minimum.setScale(digits, RoundingMode.FLOOR)
+        val upper = maximum.setScale(digits, RoundingMode.CEILING)
+        val lowerLabel = format.format(lower)
+        val upperLabel = format.format(upper)
+        if (lowerLabel.length > 8 || upperLabel.length > 8) return null
+        val chartSpan = upper.subtract(lower)
+        fun position(value: BigDecimal): Float = if (chartSpan.signum() == 0) {
+            0.5f
+        } else {
+            value.subtract(lower).divide(chartSpan, MathContext.DECIMAL64).toFloat()
+        }
+        return ResearchPanelAxis(
+            upperLabel, lowerLabel.takeIf { it != upperLabel }, unit.label, unit.spokenLabel,
+            exponent, baseline, position(minimum), position(maximum),
+        )
     }
     axis(min, max, 0)?.let { return it }
     val largest = maxOf(min.abs(), max.abs())
-    val exponent = largest.precision() - largest.scale() - 1
+    val exponent = decimalExponent(largest)
     axis(min.scaleByPowerOfTen(-exponent), max.scaleByPowerOfTen(-exponent), exponent)?.let { return it }
 
-    // A shared origin keeps labels distinct when the values are close relative to their magnitude.
     val range = max.subtract(min)
-    val rangeExponent = range.precision() - range.scale() - 1
-    val highLabel = format.format(range.scaleByPowerOfTen(-rangeExponent))
+    val rangeExponent = decimalExponent(range)
     val baseline = min.stripTrailingZeros().toString()
-    return ResearchPanelAxis(highLabel, zero, unit.label, unit.spokenLabel, rangeExponent, baseline)
+    return checkNotNull(axis(BigDecimal.ZERO, range.scaleByPowerOfTen(-rangeExponent), rangeExponent, baseline))
 }

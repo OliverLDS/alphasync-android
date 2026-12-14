@@ -2,6 +2,7 @@ package com.alphasync.android
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -457,10 +458,11 @@ class StrategyLibraryUiTest {
     }
 
     @Test
-    fun sortMenuChangesTheSearchedRowsAndKeepsTheChoiceAfterBack() {
+    fun strategyRetapReturnsToTheSearchedAndSortedListWhileATabSwitchRestoresDetail() {
         val bundled = AssetSource(::readFixture)
         val repository = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
-        compose.setContent { MaterialTheme { StrategyLibraryApp(repository) } }
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { AlphaSyncApp(repository, ArenaRepository(bundled), research) } }
         awaitText("1D, 4H · Bundled snapshot")
         compose.onNode(hasSetTextAction()).performTextInput("4H")
         val eth = compose.onNode(
@@ -481,7 +483,16 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Sharpe (highest first)").performClick()
         assertTrue(eth.getUnclippedBoundsInRoot().top < sol.getUnclippedBoundsInRoot().top)
         eth.performClick()
-        compose.onNodeWithText("‹  Strategy").performClick()
+        compose.onNodeWithText("‹  Strategy").assertIsDisplayed()
+        compose.onNode(hasText("Saved") and hasClickAction()).performClick()
+        val strategyTab = compose.onNode(hasText("Strategy") and hasClickAction())
+        strategyTab.performClick()
+        awaitText("‹  Strategy")
+        strategyTab.performClick()
+        sort.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sharpe (highest first)"))
+        compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
+        assertTrue(eth.getUnclippedBoundsInRoot().top < sol.getUnclippedBoundsInRoot().top)
+        strategyTab.performClick()
         sort.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sharpe (highest first)"))
         compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
     }
@@ -522,17 +533,50 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("2.70%\n2026-11-01").assertExists()
         compose.onNodeWithContentDescription("+0.12 percentage points").assertExists()
 
-        val longValue = "3,001.00\n2026-10-01"
-        for (text in listOf("$longLabel (billions of U.S. dollars)", longValue)) {
+        val longValue = "3,001.00 · 2026-10-01"
+        val labelWithUnit = "$longLabel (billions of U.S. dollars)"
+        for (text in listOf(labelWithUnit, longValue)) {
             list.performScrollToNode(hasText(text))
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(text).assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            assertTrue(text, layouts.single().lineCount > 1)
+            if (text == labelWithUnit) assertTrue(text, layouts.single().lineCount > 1)
             assertFalse(text, layouts.single().hasVisualOverflow)
         }
-        list.performScrollToNode(hasText("Unavailable"))
-        compose.onAllNodesWithText("Unavailable").assertCountEquals(2)
+        compose.onAllNodesWithText("Unavailable").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun shockAndHeatmapSnapshotsShowJustValuesAndDatesAndKeepMissingExplicit() {
+        val shock = BriefRow(
+            "Positive shock: 10th percentile", "basis points", "basis points", "DGS10 simulation calibration as of date",
+            BriefObservation("2026-12-10", -19.029929958688584), null, null,
+        )
+        val heatmap = BriefRow(
+            "AAPL | S&P 500 return", "standardized beta", "standardized beta", "Yahoo AAPL; FRED SP500",
+            BriefObservation("2026-12-11", 0.5499049449763599), null, null,
+        )
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme {
+                    Column {
+                        ResearchBriefRow(shock)
+                        ResearchBriefRow(heatmap)
+                        ResearchBriefRow(heatmap.copy(label = "Missing beta", latest = null))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Positive shock: 10th percentile, basis points").assertIsDisplayed()
+        compose.onNodeWithContentDescription("AAPL | S&P 500 return, standardized beta").assertIsDisplayed()
+        compose.onNodeWithText("-19.03 · 2026-12-10").assertIsDisplayed()
+        compose.onNodeWithText("0.55 · 2026-12-11").assertIsDisplayed()
+        compose.onAllNodesWithText("Unavailable").assertCountEquals(1)
+        for (label in listOf("Latest", "Previous", "Change")) {
+            compose.onNodeWithText(label).assertDoesNotExist()
+        }
     }
 
     @Test

@@ -161,7 +161,7 @@ private fun PanelLineChart(panel: ResearchPanelData, modifier: Modifier = Modifi
                                     connected = false
                                 } else {
                                     val x = margin + domain.x(point.date.toEpochDay()) * (size.width - 2 * margin)
-                                    val y = margin + (1 - domain.y(number)) * (size.height - 2 * margin)
+                                    val y = margin + (1 - axis.position(domain.y(number))) * (size.height - 2 * margin)
                                     if (connected) path.lineTo(x, y) else {
                                         path.moveTo(x, y)
                                         if (series.points.getOrNull(index + 1)?.value == null) isolated += Offset(x, y)
@@ -172,9 +172,14 @@ private fun PanelLineChart(panel: ResearchPanelData, modifier: Modifier = Modifi
                             path to isolated
                         }
                         onDrawBehind {
-                            repeat(4) { index ->
-                                val y = margin + index * (size.height - 2 * margin) / 3
+                            if (axis.low == null) {
+                                val y = size.height / 2
                                 drawLine(grid, Offset(0f, y), Offset(size.width, y))
+                            } else {
+                                repeat(4) { index ->
+                                    val y = margin + index * (size.height - 2 * margin) / 3
+                                    drawLine(grid, Offset(0f, y), Offset(size.width, y))
+                                }
                             }
                             paths.forEachIndexed { index, (line, isolated) ->
                                 val color = colors[index % colors.size]

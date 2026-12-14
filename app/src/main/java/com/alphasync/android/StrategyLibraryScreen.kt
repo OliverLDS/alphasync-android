@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,8 +98,9 @@ private val strategyTieOrder = StrategyOrder.Name.comparator
 internal fun StrategyLibraryApp(
     repository: StrategyLibraryRepository,
     saved: SavedItems = remember { SavedItems() },
+    selectedEntry: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
 ) {
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by selectedEntry
     var openEntry by remember { mutableStateOf<StrategyListEntry?>(null) }
     val savedLists = rememberSaveableStateHolder()
     var dailyAttempt by remember { mutableIntStateOf(0) }
@@ -114,21 +116,23 @@ internal fun StrategyLibraryApp(
         }
     }
 
-    val detail = openEntry ?: entries.find { it.bookmarkId == selectedId }
-    val close = {
-        selectedId = null
-        openEntry = null
-        chartBegan = null
+    val detail = selectedId?.let { id ->
+        openEntry?.takeIf { it.bookmarkId == id } ?: entries.find { it.bookmarkId == id }
     }
+    val close = { selectedId = null }
     val warmEntries = entries.asSequence()
         .filter { !it.library.isSnapshot && it.entry.overviewPath != null && saved.contains(it.bookmarkId) }
         .take(2)
         .map { it.tab to it.entry }
         .toList()
     LaunchedEffect(repository, selectedId, warmEntries) {
-        if (selectedId == null && warmEntries.isNotEmpty()) {
-            delay(500)
-            for ((tab, entry) in warmEntries) repository.warmOverview(entry, tab)
+        if (selectedId == null) {
+            openEntry = null
+            chartBegan = null
+            if (warmEntries.isNotEmpty()) {
+                delay(500)
+                for ((tab, entry) in warmEntries) repository.warmOverview(entry, tab)
+            }
         }
     }
     BackHandler(enabled = selectedId != null, onBack = close)
