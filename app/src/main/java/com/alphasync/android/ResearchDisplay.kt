@@ -18,6 +18,7 @@ private fun researchDisplayUnit(raw: String, magnitude: Double): ResearchDisplay
         else -> ResearchDisplayUnit("\$mn", "millions of U.S. dollars", power = 6, shared = true)
     }
     "basis points", "bp" -> ResearchDisplayUnit("bp", "basis points", shared = true)
+    "thousands" -> ResearchDisplayUnit("k", "thousands", shared = true)
     "index (base 100)" -> ResearchDisplayUnit("base 100", "index with base 100", shared = true)
     "standardized beta" -> ResearchDisplayUnit("beta", "standardized beta", shared = true)
     "percentage points", "pp" -> ResearchDisplayUnit("pp", "percentage points")

@@ -54,6 +54,7 @@ class ResearchBriefFormatTest {
     fun preservesBasisPointsIndexBetaAndUnknownUnits() {
         val cases = listOf(
             Triple("basis points", "bp", "basis points"),
+            Triple("thousands", "k", "thousands"),
             Triple("index (base 100)", "base 100", "index with base 100"),
             Triple("standardized beta", "beta", "standardized beta"),
             Triple("z-score average", "z-score average", null),
