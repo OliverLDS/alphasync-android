@@ -3,8 +3,6 @@ name: Android local-signing test kit
 'on':
   push:
     branches: [android-mobile-panels]
-  push:
-    branches: [android-ai-strategy]
   workflow_dispatch:
     inputs:
       first_version_code:
