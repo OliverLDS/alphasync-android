@@ -2,17 +2,19 @@ name: Android local-signing test kit
 
 'on':
   push:
+    branches: [android-mobile-panels]
+  push:
     branches: [android-ai-strategy]
   workflow_dispatch:
     inputs:
       first_version_code:
         description: Initial install version code
         type: number
-        default: 27
+        default: 29
       version:
         description: Base version name for this test pair
         type: string
-        default: '0.8.1'
+        default: '0.8.2'
 
 permissions:
   contents: read
@@ -38,8 +40,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Build the installation and update APKs
         env:
-          FIRST_CODE: ${{ inputs.first_version_code || 27 }}
-          RELEASE_VERSION: ${{ inputs.version || '0.8.1' }}
+          FIRST_CODE: ${{ inputs.first_version_code || 29 }}
+          RELEASE_VERSION: ${{ inputs.version || '0.8.2' }}
         run: |
           [[ "$FIRST_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]

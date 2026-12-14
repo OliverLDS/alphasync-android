@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -189,6 +191,16 @@ internal fun ResearchPlotDetail(
     var webFailed by remember { mutableStateOf(false) }
     var showSvg by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable(plot.id) { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val openWeb: () -> Unit = {
+        webFailed = try {
+            uriHandler.openUri(plot.webUrl)
+            false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+    }
     val brief = (state as? ResearchDetail.Brief)?.value
     val date = brief?.dataAsOf ?: plot.dataAsOf
     val bookmarkId = researchBookmarkId(plot.id)
@@ -220,6 +232,7 @@ internal fun ResearchPlotDetail(
             }
         }
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -229,14 +242,7 @@ internal fun ResearchPlotDetail(
                 val notice = if (isSnapshot) "Bundled snapshot" else "Cached data".takeIf { lastRefreshFailed }
                 notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = {
-                        webFailed = try {
-                            uriHandler.openUri(plot.webUrl)
-                            false
-                        } catch (_: IllegalArgumentException) {
-                            true
-                        }
-                    }) { Text("Open on web") }
+                    TextButton(onClick = openWeb) { Text("Open on web") }
                 }
                 if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
             }
@@ -264,6 +270,23 @@ internal fun ResearchPlotDetail(
                                 )
                             }
                             items(panel.rows) { row -> ResearchBriefRow(row) }
+                        }
+                    }
+                }
+            }
+            if (!showSvg && plot.panelCharts.isNotEmpty()) {
+                item {
+                    Text("Panel charts", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                }
+                items(plot.panelCharts, key = { panel -> "panel-chart:${panel.id}" }) { panel ->
+                    ResearchPanelCard(repository, plot, panel, isSnapshot) {
+                        if (plot.svg != null && brief != null) {
+                            showSvg = true
+                            scope.launch { listState.scrollToItem(0) }
+                        } else if (state is ResearchDetail.Svg<*>) {
+                            scope.launch { listState.scrollToItem(0) }
+                        } else {
+                            openWeb()
                         }
                     }
                 }

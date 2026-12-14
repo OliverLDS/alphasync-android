@@ -10,7 +10,20 @@
       "data_as_of": "2026-10-01",
       "thumbnail": "/generated/investlabr/releases/research-fixture/thumbnails/macro/fred-inflation-labor-dashboard.png",
       "plot_image": "/generated/investlabr/releases/research-fixture/plots/macro/fred-inflation-labor-dashboard.svg",
-      "brief_table": "/generated/investlabr/releases/research-fixture/brief-tables/v1/fred-inflation-labor-dashboard.json"
+      "brief_table": "/generated/investlabr/releases/research-fixture/brief-tables/v1/fred-inflation-labor-dashboard.json",
+      "rendered_at": "2026-12-08T00:00:00Z",
+      "panel_charts": [
+        {
+          "id": "inflation-example",
+          "title": "Inflation history example",
+          "path": "/generated/investlabr/releases/research-fixture/panel-charts/v1/fred-inflation-labor-dashboard/inflation-example.json"
+        },
+        {
+          "id": "labor-example",
+          "title": "Labor history example",
+          "path": "/generated/investlabr/releases/research-fixture/panel-charts/v1/fred-inflation-labor-dashboard/labor-example.json"
+        }
+      ]
     },
     {
       "id": "fred-balance-sheet-mirror-board",

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "plot_id": "fred-inflation-labor-dashboard",
+  "panel_id": "labor-example",
+  "title": "Labor history example",
+  "data_as_of": "2026-10-01",
+  "unit": "%",
+  "series": [
+    {
+      "label": "Example unemployment",
+      "source": "Synthetic example",
+      "points": [
+        {
+          "date": "2026-08-01",
+          "value": 3.7
+        },
+        {
+          "date": "2026-09-01",
+          "value": 3.6
+        },
+        {
+          "date": "2026-10-01",
+          "value": 3.9
+        },
+        {
+          "date": "2026-11-01",
+          "value": null
+        },
+        {
+          "date": "2026-12-01",
+          "value": 4.1
+        }
+      ]
+    }
+  ]
+}

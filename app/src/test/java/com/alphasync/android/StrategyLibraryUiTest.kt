@@ -484,6 +484,34 @@ class StrategyLibraryUiTest {
         compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
     }
 
+    @Test
+    fun researchPanelChartsStartCollapsedAndLoadOnlyTheTappedPanel() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path -> reads.add(path); readFixture(path) }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        awaitText("Inflation and Labor Dashboard")
+        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        awaitText("Example core inflation")
+        assertFalse(reads.any { "/panel-charts/" in it })
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Inflation history example"))
+        val card = compose.onNodeWithText("Inflation history example")
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        card.performClick()
+        awaitText("Unit · %")
+        list.performScrollToNode(hasText("Unit · %"))
+        awaitText("Example inflation · Synthetic example")
+        assertEquals(1, reads.count { "/panel-charts/" in it })
+        assertFalse(reads.any { it.endsWith("/labor-example.json") || it.endsWith(".svg") })
+        list.performScrollToNode(hasText("Inflation history example"))
+        card.performClick()
+        card.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
+        awaitText("Unit · %")
+        list.performScrollToNode(hasText("Unit · %"))
+        assertEquals(1, reads.count { "/panel-charts/" in it })
+    }
+
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
         checkNotNull(javaClass.getResourceAsStream("/$name"))
     }

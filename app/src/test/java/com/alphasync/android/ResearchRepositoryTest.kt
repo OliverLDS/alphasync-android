@@ -22,6 +22,65 @@ class ResearchRepositoryTest {
     private val svgDecoder = { bytes: ByteArray -> "SVG".takeIf { "<svg" in bytes.decodeToString() } }
 
     @Test
+    fun panelLoadsIndependentlyAndCachesPublishedPointsByUrl() {
+        val repository = repository(::readFixture)
+        val plot = repository.load().entries.first()
+        assertEquals(2, plot.panelCharts.size)
+        assertTrue(repository.loadDetail(plot, false, svgDecoder) is ResearchDetail.Brief)
+        assertEquals(listOf(RESEARCH_LIBRARY_PATH, plot.brief), publishedReads)
+        val link = plot.panelCharts.first()
+        val panel = checkNotNull(repository.loadPanel(plot, link, false))
+        assertEquals("%", panel.unit)
+        assertEquals(listOf(4.6, null, 3.8, 3.5, 3.4), panel.series.single().points.map { it.value })
+        assertEquals("2026-12-01", panel.series.single().points.last().date.toString())
+        assertEquals(panel, repository.loadPanel(plot, link, false))
+        val restarted = repository { throw IOException("Offline") }
+        assertEquals(panel, restarted.loadPanel(plot, link, false))
+        assertEquals(listOf(RESEARCH_LIBRARY_PATH, plot.brief, link.path), publishedReads)
+    }
+
+    @Test
+    fun panelLinksRejectWrongReleaseAndUnsafePathsWithoutBreakingTheCatalog() {
+        val raw = JSONObject(readFixture(RESEARCH_LIBRARY_PATH).decodeToString())
+        val row = raw.getJSONArray("plots").getJSONObject(0)
+        val first = row.getJSONArray("panel_charts").getJSONObject(0)
+        val second = row.getJSONArray("panel_charts").getJSONObject(1)
+        first.put("path", pilot.panelCharts[0].path.replace("research-fixture", "different-release"))
+        second.put("path", pilot.panelCharts[1].path.substringAfter("/research-fixture/"))
+        val entries = parseResearchLibrary(raw.toString().encodeToByteArray(), false).entries
+        assertEquals(listOf(pilot.panelCharts[1]), entries.first().panelCharts)
+        assertTrue(entries.drop(1).all { it.panelCharts.isEmpty() })
+        second.put("path", "../" + second.getString("path"))
+        assertTrue(parseResearchLibrary(raw.toString().encodeToByteArray(), false).entries.first().panelCharts.isEmpty())
+    }
+
+    @Test
+    fun panelValidationRejectsWrongIdentityBlankLabelsAndBadPoints() {
+        val link = pilot.panelCharts.first()
+        val changes: List<(JSONObject) -> Unit> = listOf(
+            { it.put("plot_id", "wrong-plot") },
+            { it.put("panel_id", "wrong-panel") },
+            { it.put("title", "Wrong title") },
+            { it.put("data_as_of", "2026-12-01") },
+            { it.put("unit", " ") },
+            { it.getJSONArray("series").getJSONObject(0).put("label", "") },
+            { it.getJSONArray("series").getJSONObject(0).put("source", "") },
+            { it.getJSONArray("series").getJSONObject(0).getJSONArray("points").getJSONObject(1).put("date", "2026-08-01") },
+            { it.getJSONArray("series").getJSONObject(0).getJSONArray("points").getJSONObject(4).put("date", "2026-12-09") },
+            { it.getJSONArray("series").getJSONObject(0).getJSONArray("points").getJSONObject(0).put("value", "4.6") },
+            { it.getJSONArray("series").getJSONObject(0).getJSONArray("points").getJSONObject(0).remove("value") },
+        )
+        changes.forEach { change ->
+            val repository = repository { path ->
+                val json = JSONObject(readFixture(path).decodeToString())
+                change(json)
+                json.toString().encodeToByteArray()
+            }
+            assertNull(repository.loadPanel(pilot, link, false))
+        }
+    }
+
+    @Test
     fun aboutReadsPublishedSourcesAndPlainMethodologyWhenAvailable() {
         assertNull(pilot.source)
         assertTrue(pilot.sourceDetail.isEmpty())

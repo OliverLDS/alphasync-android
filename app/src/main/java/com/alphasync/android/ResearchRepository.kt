@@ -25,6 +25,8 @@ internal data class ResearchPlot(
     val source: String? = null,
     val sourceDetail: List<String> = emptyList(),
     val methodology: String? = null,
+    val panelCharts: List<ResearchPanelLink> = emptyList(),
+    val renderedThrough: LocalDate? = null,
 ) {
     val webUrl: String
         get() = "https://alphasync.pages.dev/plots/$slug/"
@@ -64,6 +66,10 @@ internal class ResearchRepository(
     private val cache = ImmutableAssetCache(cacheDirectory)
     private val briefs = BoundedMemoryCache<ResearchBrief>(12) { 1 }
     private val briefReads = Array(16) { Any() }
+    private val panels = BoundedMemoryCache<ResearchPanelData>(60_000) { panel ->
+        panel.series.sumOf { it.points.size }.coerceAtLeast(1)
+    }
+    private val panelReads = Array(16) { Any() }
 
     val catalog = PublishedCatalog(
         directory = cacheDirectory,
@@ -98,6 +104,16 @@ internal class ResearchRepository(
             briefs.get(key) ?: readAsset(path, isSnapshot) {
                 parseResearchBrief(it, plot.id, plot.dataAsOf)
             }?.also { briefs.put(key, it) }
+        }
+    }
+
+    fun loadPanel(plot: ResearchPlot, panel: ResearchPanelLink, isSnapshot: Boolean): ResearchPanelData? {
+        if (panel !in plot.panelCharts) return null
+        val key = "$isSnapshot:${panel.path}:${plot.dataAsOf}"
+        return synchronized(panelReads[(key.hashCode() and Int.MAX_VALUE) % panelReads.size]) {
+            panels.get(key) ?: readAsset(panel.path, isSnapshot) {
+                parseResearchPanel(it, plot, panel)
+            }?.also { panels.put(key, it) }
         }
     }
 
@@ -158,12 +174,13 @@ internal fun parseResearchLibrary(bytes: ByteArray, isSnapshot: Boolean): Resear
         val slug = row.nonBlank("canonical_slug")
         if (!slugPattern.matches(slug)) throw JSONException("Invalid research page slug")
         val id = row.nonBlank("id")
+        val dataAsOf = row.dateOrNull("data_as_of")
         ResearchPlot(
             id = id,
             title = row.nonBlank("title"),
             summary = (row.opt("summary") as? String)?.takeIf { it.isNotBlank() },
             slug = slug,
-            dataAsOf = row.dateOrNull("data_as_of"),
+            dataAsOf = dataAsOf,
             thumbnail = row.asset("thumbnail", prefix, "thumbnails", "png"),
             svg = row.asset("plot_image", prefix, "plots", "svg"),
             brief = row.asset("brief_table", prefix, "brief-tables/v1", "json")
@@ -176,10 +193,30 @@ internal fun parseResearchLibrary(bytes: ByteArray, isSnapshot: Boolean): Resear
                 }
             }.orEmpty(),
             methodology = row.plainProse("methodology"),
+            panelCharts = if (dataAsOf == null) emptyList() else row.panelLinks(prefix, id),
+            renderedThrough = (row.opt("rendered_at") as? String)?.let { value ->
+                runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
+            },
         )
     }
     if (plots.distinctBy { it.id }.size != plots.size) throw JSONException("Duplicate research plots")
     return ResearchLibrary(plots, isSnapshot)
+}
+
+private fun JSONObject.panelLinks(releasePrefix: String, plotId: String): List<ResearchPanelLink> {
+    if (!slugPattern.matches(plotId)) return emptyList()
+    val panels = optJSONArray("panel_charts") ?: return emptyList()
+    return (0 until panels.length()).mapNotNull { index ->
+        val panel = panels.optJSONObject(index) ?: return@mapNotNull null
+        val id = panel.opt("id") as? String ?: return@mapNotNull null
+        val title = (panel.opt("title") as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        if (!slugPattern.matches(id)) return@mapNotNull null
+        val relative = "panel-charts/v1/$plotId/$id.json"
+        val absolute = releasePrefix + relative
+        val path = panel.opt("path")
+        if (path != absolute && path != relative) return@mapNotNull null
+        ResearchPanelLink(id, title, absolute)
+    }.distinctBy { it.id }
 }
 
 private fun JSONObject.plainProse(key: String): String? =
@@ -230,10 +267,10 @@ private fun JSONObject.asset(key: String, releasePrefix: String, directory: Stri
     return path.takeIf { allowed.matches(relative) }
 }
 
-private fun JSONObject.nonBlank(key: String): String =
+internal fun JSONObject.nonBlank(key: String): String =
     (opt(key) as? String)?.takeIf { it.isNotBlank() } ?: throw JSONException("Missing $key")
 
-private fun JSONObject.dateOrNull(key: String): String? {
+internal fun JSONObject.dateOrNull(key: String): String? {
     val raw = opt(key) ?: return null
     if (raw == JSONObject.NULL) return null
     if (raw !is String || !raw.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) {
@@ -255,7 +292,7 @@ private fun JSONObject.observation(key: String): BriefObservation? {
     return BriefObservation(date, value)
 }
 
-private fun JSONObject.optionalNumber(key: String): Double? {
+internal fun JSONObject.optionalNumber(key: String): Double? {
     val raw = get(key)
     if (raw == JSONObject.NULL) return null
     return (raw as? Number)?.toDouble()?.takeIf { it.isFinite() }
