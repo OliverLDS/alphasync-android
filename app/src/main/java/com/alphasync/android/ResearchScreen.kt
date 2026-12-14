@@ -35,11 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.text.NumberFormat
-import kotlin.math.abs
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -305,50 +306,24 @@ private fun ResearchBriefRow(row: BriefRow) {
         }
     }
 
-    fun observationText(observation: BriefObservation?): String? {
-        if (observation == null) return null
-        return "${formatResearchBriefValue(format, observation.value, row.unit)}\n${observation.date}"
-    }
-
-    val changeUnit = if (row.changeUnit.equals("percentage points", ignoreCase = true) ||
-        row.changeUnit.equals("pp", ignoreCase = true)
-    ) "pp" else row.changeUnit
-    val change = row.change?.let { formatResearchBriefValue(format, it, changeUnit, signed = true) }
-
+    val display = remember(row, format) { formatResearchBriefRow(row, format) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(row.label, style = MaterialTheme.typography.titleMedium)
+        val spokenTitle = display.spokenTitle
+        Text(
+            display.title,
+            if (spokenTitle == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = spokenTitle },
+            style = MaterialTheme.typography.titleMedium,
+        )
         Text(row.source, style = MaterialTheme.typography.bodySmall)
         ResearchMetricTable(
             listOf(
-                "Latest" to observationText(row.latest),
-                "Previous" to observationText(row.previous),
-                "Change" to change,
+                "Latest" to display.latest,
+                "Previous" to display.previous,
+                "Change" to display.change,
             ),
             valueWeight = 1.4f,
-            valueDescriptions = if (changeUnit == "pp" && change != null) {
-                mapOf("Change" to "${change.removeSuffix(" pp")} percentage points")
-            } else emptyMap(),
+            valueDescriptions = display.spokenChange?.let { mapOf("Change" to it) }.orEmpty(),
         )
-    }
-}
-
-internal fun formatResearchBriefValue(
-    format: NumberFormat,
-    value: Double,
-    unit: String,
-    signed: Boolean = false,
-): String {
-    val magnitude = format.format(abs(value))
-    val number = when {
-        magnitude == format.format(0) -> magnitude
-        value < 0 -> format.format(value)
-        signed -> "+$magnitude"
-        else -> magnitude
-    }
-    return when (unit) {
-        "%" -> "$number%"
-        "" -> number
-        else -> "$number $unit"
     }
 }
 

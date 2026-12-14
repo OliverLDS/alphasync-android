@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -40,7 +41,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -110,17 +110,44 @@ private fun PanelLineChart(panel: ResearchPanelData, modifier: Modifier = Modifi
     val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.error)
     val grid = MaterialTheme.colorScheme.outlineVariant
-    val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 8 } }
+    val axis = remember(domain.low, domain.high, panel.unit) {
+        formatResearchPanelAxis(domain.low, domain.high, panel.unit)
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Unit · ${panel.unit}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Unit · ${axis.unit}",
+            if (axis.unit == axis.spokenUnit) Modifier else Modifier.clearAndSetSemantics {
+                contentDescription = "Unit, ${axis.spokenUnit}"
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (axis.baseline != null || axis.exponent != 0) {
+            val multiplier = "×10^${axis.exponent}"
+            val spokenMultiplier = "times ten to the power of ${axis.exponent}"
+            val baseline = axis.baseline
+            Text(
+                if (baseline == null) multiplier else "Relative to $baseline · $multiplier",
+                Modifier.clearAndSetSemantics {
+                    contentDescription = if (baseline == null) spokenMultiplier else
+                        "Relative to $baseline, $spokenMultiplier"
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                Text(format.format(domain.high), style = MaterialTheme.typography.labelSmall)
-                if (domain.high != domain.low) Text(format.format(domain.low), style = MaterialTheme.typography.labelSmall)
+            Column(
+                Modifier.widthIn(max = 76.dp).fillMaxHeight(),
+                verticalArrangement = if (axis.low == null) Arrangement.Center else Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(axis.high, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                axis.low?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
             }
             Canvas(
                 Modifier.weight(1f).fillMaxHeight().clipToBounds()
-                    .semantics { contentDescription = "Line chart, ${panel.unit}, ${domain.firstDate} to ${domain.lastDate}" }
+                    .semantics {
+                        contentDescription = "Line chart, ${axis.spokenUnit}, ${domain.firstDate} to ${domain.lastDate}"
+                    }
                     .drawWithCache {
                         val margin = 3.dp.toPx()
                         val lineWidth = 2.dp.toPx()

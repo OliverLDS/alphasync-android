@@ -522,8 +522,8 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("2.70%\n2026-11-01").assertExists()
         compose.onNodeWithContentDescription("+0.12 percentage points").assertExists()
 
-        val longValue = "3,001.00 billions of U.S. dollars\n2026-10-01"
-        for (text in listOf(longLabel, longValue)) {
+        val longValue = "3,001.00\n2026-10-01"
+        for (text in listOf("$longLabel (billions of U.S. dollars)", longValue)) {
             list.performScrollToNode(hasText(text))
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(text).assertIsDisplayed()

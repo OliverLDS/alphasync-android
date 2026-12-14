@@ -10,8 +10,8 @@ plugins {
 val liveSmoke = providers.gradleProperty("liveSmoke").map(String::toBooleanStrict).orElse(false)
 val fixtureOnly = providers.gradleProperty("fixtureOnly").map(String::toBooleanStrict).orElse(false)
 val chartDiagnostics = providers.gradleProperty("chartDiagnostics").map(String::toBooleanStrict).orElse(false)
-val buildVersionCode = providers.gradleProperty("buildVersionCode").map(String::toInt).orElse(31)
-val buildVersionName = providers.gradleProperty("buildVersionName").orElse("0.8.3-beta.1")
+val buildVersionCode = providers.gradleProperty("buildVersionCode").map(String::toInt).orElse(33)
+val buildVersionName = providers.gradleProperty("buildVersionName").orElse("0.8.4-beta.1")
 val robolectricRuntime by configurations.creating {
     isCanBeConsumed = false
     isTransitive = false
