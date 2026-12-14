@@ -109,6 +109,7 @@ class ResearchRepositoryTest {
         assertFalse(library.isSnapshot)
         val detail = repository.loadDetail(library.entries.first(), false, svgDecoder) as ResearchDetail.Brief
         assertEquals("2026-10-01", detail.value.dataAsOf)
+        assertTrue(detail.value.unavailableComparisons.isEmpty())
         val inflation = detail.value.panels[0].rows.single()
         assertEquals(BriefObservation("2026-12-01", 2.5), inflation.latest)
         assertEquals(BriefObservation("2026-11-01", 2.7), inflation.previous)
@@ -140,10 +141,13 @@ class ResearchRepositoryTest {
                 rows.put(copyRow().put("relative_change_pct", "NaN").put("comparison_label", 4))
                 rows.put(copyRow().put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
                     .put("relative_change_pct", 10).put("comparison_label", "90-day ref."))
+                rows.put(copyRow().put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
+                    .put("comparison_label", "30-day ref."))
                 brief.toString().encodeToByteArray()
             }
         }
-        val rows = checkNotNull(repository.loadBrief(pilot, false)).panels.first().rows
+        val brief = checkNotNull(repository.loadBrief(pilot, false))
+        val rows = brief.panels.first().rows
         assertNull(rows[0].relativeChangePct)
         assertEquals(-7.41, rows[1].relativeChangePct)
         assertEquals(-0.2, rows[1].change)
@@ -152,12 +156,15 @@ class ResearchRepositoryTest {
         assertEquals(0.0, rows[2].relativeChangePct)
         assertNull(rows[2].change)
         assertEquals("2026-11-01", rows[2].previous?.date)
-        for (row in rows.drop(3)) {
+        for (row in rows.subList(3, 5)) {
             assertNull(row.relativeChangePct)
             assertNull(row.comparisonLabel)
         }
         assertEquals(-0.2, rows[4].change)
         assertNull(rows[5].previous)
+        assertNull(rows[5].relativeChangePct)
+        assertEquals("90-day ref.", rows[5].comparisonLabel)
+        assertEquals(listOf("30-day ref."), brief.unavailableComparisons)
     }
 
     @Test

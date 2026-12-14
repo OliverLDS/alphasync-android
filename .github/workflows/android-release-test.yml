@@ -1,6 +1,8 @@
 name: Android local-signing test kit
 
 'on':
+  push:
+    branches: [android-tab-retap-research-comparisons]
   workflow_dispatch:
     inputs:
       first_version_code:

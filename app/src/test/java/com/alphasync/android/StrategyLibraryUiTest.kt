@@ -320,6 +320,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("2026-11-01", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Open on web").assertHasClickAction()
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
+        compose.onNodeWithText("90-day reference unavailable").assertDoesNotExist()
         assertFalse(reads.any { "/plots/" in it })
 
         compose.onNodeWithText(summary).assertDoesNotExist()
@@ -608,6 +609,48 @@ class StrategyLibraryUiTest {
         for (label in listOf("Latest", "Previous", "Change")) {
             compose.onNodeWithText(label).assertDoesNotExist()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun unseededBriefShowsOneMissingReferenceNoteAcrossPanels() {
+        val bundled = AssetSource { path ->
+            val bytes = readFixture(path)
+            if ("/brief-tables/" !in path) bytes else {
+                val brief = JSONObject(bytes.decodeToString())
+                fun panel(title: String, label: String, beta: Double): JSONObject {
+                    val row = JSONObject()
+                        .put("label", label).put("unit", "standardized beta")
+                        .put("change_unit", "standardized beta").put("source", "Example series")
+                        .put("latest", JSONObject().put("date", "2026-12-11").put("value", beta))
+                        .put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
+                        .put("comparison_label", "90-day ref.")
+                    return JSONObject().put("title", title).put("rows", JSONArray().put(row))
+                }
+                brief.put("panels", JSONArray()
+                    .put(panel("Market controls", "AAPL | S&P 500 return", 0.5499049449763599))
+                    .put(panel("Thematic exposures", "MSTR | BTC return", 0.6439149244807952)))
+                    .toString().encodeToByteArray()
+            }
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme { ResearchScreen(repository) }
+            }
+        }
+        awaitText("Inflation and Labor Dashboard")
+        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        awaitText("90-day reference unavailable")
+        compose.onNodeWithText("90-day reference unavailable").assertIsDisplayed()
+        compose.onAllNodesWithText("90-day reference unavailable").assertCountEquals(1)
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("0.55 · 2026-12-11"))
+        compose.onNodeWithText("0.55 · 2026-12-11").assertIsDisplayed()
+        list.performScrollToNode(hasText("0.64 · 2026-12-11"))
+        compose.onNodeWithText("0.64 · 2026-12-11").assertIsDisplayed()
+        compose.onNodeWithText("90-day ref.").assertDoesNotExist()
     }
 
     @Test

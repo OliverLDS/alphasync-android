@@ -35,6 +35,10 @@ internal data class ResearchPlot(
 internal data class ResearchBrief(val dataAsOf: String, val panels: List<BriefPanel>) {
     val lastObservation: String? = panels.asSequence().flatMap { it.rows.asSequence() }
         .flatMap { sequenceOf(it.latest?.date, it.previous?.date) }.filterNotNull().maxOrNull()
+    val unavailableComparisons: List<String> = panels.flatMap(BriefPanel::rows)
+        .groupBy(BriefRow::comparisonLabel)
+        .filter { (label, rows) -> label != null && rows.all { it.previous == null } }
+        .keys.filterNotNull()
 }
 
 internal data class BriefPanel(val title: String, val rows: List<BriefRow>)
@@ -254,8 +258,7 @@ private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: Strin
                 relativeChangePct = if (latest != null && previous != null) {
                     (row.opt("relative_change_pct") as? Number)?.toDouble()?.takeIf { it.isFinite() }
                 } else null,
-                comparisonLabel = if (previous == null) null else
-                    (row.opt("comparison_label") as? String)?.trim()?.takeIf(String::isNotEmpty),
+                comparisonLabel = (row.opt("comparison_label") as? String)?.trim()?.takeIf(String::isNotEmpty),
             )
         }
         if (rows.isEmpty()) throw JSONException("Empty research brief panel")

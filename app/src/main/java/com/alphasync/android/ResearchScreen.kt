@@ -265,6 +265,16 @@ internal fun ResearchPlotDetail(
                     if (showSvg) {
                         item { ResearchFullChart(repository, plot, isSnapshot) }
                     } else {
+                        items(detail.value.unavailableComparisons) { label ->
+                            val reference = if (label.endsWith(" ref.", ignoreCase = true)) {
+                                "${label.dropLast(5)} reference"
+                            } else label
+                            Text(
+                                "$reference unavailable",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         for (panel in detail.value.panels) {
                             item {
                                 Text(
