@@ -43,6 +43,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import java.io.IOException
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -482,6 +484,55 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("‹  Strategy").performClick()
         sort.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sharpe (highest first)"))
         compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun researchBriefValuesWrapAt320DpAndDescribePercentagePoints() {
+        val longLabel = "Commercial bank reserve balances at the Federal Reserve"
+        val bundled = AssetSource { path ->
+            val bytes = readFixture(path)
+            if ("/brief-tables/" !in path) bytes else {
+                val brief = JSONObject(bytes.decodeToString())
+                val panel = brief.getJSONArray("panels").getJSONObject(0)
+                val inflation = panel.getJSONArray("rows").getJSONObject(0)
+                inflation.getJSONObject("latest").put("value", 3.73291)
+                inflation.put("change_unit", "percentage points").put("change", 0.122)
+                val balances = JSONObject()
+                    .put("label", longLabel).put("source", "Example values")
+                    .put("unit", "billions of U.S. dollars").put("change_unit", "billions of U.S. dollars")
+                    .put("latest", JSONObject().put("date", "2026-10-01").put("value", 3001.0))
+                    .put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
+                panel.put("rows", JSONArray().put(inflation).put(balances))
+                brief.put("panels", JSONArray().put(panel)).toString().encodeToByteArray()
+            }
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme { ResearchScreen(repository) }
+            }
+        }
+        awaitText("Inflation and Labor Dashboard")
+        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        awaitText("Example core inflation")
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("3.73%\n2026-12-01"))
+        compose.onNodeWithText("2.70%\n2026-11-01").assertExists()
+        compose.onNodeWithContentDescription("+0.12 percentage points").assertExists()
+
+        val longValue = "3,001.00 billions of U.S. dollars\n2026-10-01"
+        for (text in listOf(longLabel, longValue)) {
+            list.performScrollToNode(hasText(text))
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertTrue(text, layouts.single().lineCount > 1)
+            assertFalse(text, layouts.single().hasVisualOverflow)
+        }
+        list.performScrollToNode(hasText("Unavailable"))
+        compose.onAllNodesWithText("Unavailable").assertCountEquals(2)
     }
 
     @Test

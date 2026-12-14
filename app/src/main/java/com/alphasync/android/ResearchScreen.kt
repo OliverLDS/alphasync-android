@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVGParseException
 import java.text.NumberFormat
+import kotlin.math.abs
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -298,15 +299,21 @@ internal fun ResearchPlotDetail(
 @Composable
 private fun ResearchBriefRow(row: BriefRow) {
     val format = remember {
-        NumberFormat.getNumberInstance().apply { maximumFractionDigits = 8 }
+        NumberFormat.getNumberInstance().apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
     }
-    fun valueText(value: Double, unit: String): String =
-        listOf(format.format(value), unit).filter { it.isNotBlank() }.joinToString(" ")
 
     fun observationText(observation: BriefObservation?): String? {
         if (observation == null) return null
-        return "${valueText(observation.value, row.unit)}\n${observation.date}"
+        return "${formatResearchBriefValue(format, observation.value, row.unit)}\n${observation.date}"
     }
+
+    val changeUnit = if (row.changeUnit.equals("percentage points", ignoreCase = true) ||
+        row.changeUnit.equals("pp", ignoreCase = true)
+    ) "pp" else row.changeUnit
+    val change = row.change?.let { formatResearchBriefValue(format, it, changeUnit, signed = true) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(row.label, style = MaterialTheme.typography.titleMedium)
@@ -315,9 +322,33 @@ private fun ResearchBriefRow(row: BriefRow) {
             listOf(
                 "Latest" to observationText(row.latest),
                 "Previous" to observationText(row.previous),
-                "Change" to row.change?.let { valueText(it, row.changeUnit) },
+                "Change" to change,
             ),
+            valueWeight = 1.4f,
+            valueDescriptions = if (changeUnit == "pp" && change != null) {
+                mapOf("Change" to "${change.removeSuffix(" pp")} percentage points")
+            } else emptyMap(),
         )
+    }
+}
+
+internal fun formatResearchBriefValue(
+    format: NumberFormat,
+    value: Double,
+    unit: String,
+    signed: Boolean = false,
+): String {
+    val magnitude = format.format(abs(value))
+    val number = when {
+        magnitude == format.format(0) -> magnitude
+        value < 0 -> format.format(value)
+        signed -> "+$magnitude"
+        else -> magnitude
+    }
+    return when (unit) {
+        "%" -> "$number%"
+        "" -> number
+        else -> "$number $unit"
     }
 }
 

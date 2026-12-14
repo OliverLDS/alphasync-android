@@ -19,11 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -95,7 +97,11 @@ internal fun ResearchEntryCard(
 }
 
 @Composable
-internal fun ResearchMetricTable(values: List<Pair<String, String?>>) {
+internal fun ResearchMetricTable(
+    values: List<Pair<String, String?>>,
+    valueWeight: Float? = null,
+    valueDescriptions: Map<String, String> = emptyMap(),
+) {
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(horizontal = 14.dp)) {
             values.forEachIndexed { index, (label, value) ->
@@ -105,7 +111,16 @@ internal fun ResearchMetricTable(values: List<Pair<String, String?>>) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(value ?: "Unavailable", style = MaterialTheme.typography.labelLarge)
+                    val valueColumn = valueWeight?.let { Modifier.weight(it) } ?: Modifier
+                    val description = valueDescriptions[label]
+                    Text(
+                        value ?: "Unavailable",
+                        if (description == null) valueColumn else valueColumn.clearAndSetSemantics {
+                            contentDescription = description
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = if (valueWeight == null) TextAlign.Start else TextAlign.End,
+                    )
                 }
             }
         }
