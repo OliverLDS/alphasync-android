@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,8 +35,9 @@ import org.json.JSONException
 internal fun ArenaScreen(
     repository: ArenaRepository,
     saved: SavedItems = remember { SavedItems() },
+    selectedEntry: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
 ) {
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by selectedEntry
     var attempt by remember { mutableIntStateOf(0) }
     var chartBegan by remember { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
@@ -44,10 +46,13 @@ internal fun ArenaScreen(
     var openCatalog by remember { mutableStateOf<ArenaSnapshot?>(null) }
     val detail = openCatalog ?: snapshot
     val competitor = detail?.aiCompetitors?.find { it.id == selectedId }
-    val close = {
-        selectedId = null
-        openCatalog = null
+    LaunchedEffect(selectedId) {
+        if (selectedId == null) {
+            openCatalog = null
+            chartBegan = null
+        }
     }
+    val close = { selectedId = null }
     BackHandler(selectedId != null, onBack = close)
     if (detail != null && competitor != null) {
         ArenaDetail(detail, competitor, repository, saved, chartBegan,

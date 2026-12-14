@@ -113,6 +113,8 @@ class ResearchRepositoryTest {
         assertEquals(BriefObservation("2026-12-01", 2.5), inflation.latest)
         assertEquals(BriefObservation("2026-11-01", 2.7), inflation.previous)
         assertEquals(-0.2, inflation.change)
+        assertNull(inflation.relativeChangePct)
+        assertNull(inflation.comparisonLabel)
         val labor = detail.value.panels[1].rows
         assertEquals(0.0, labor.first().change)
         assertNull(labor.last().latest)
@@ -121,6 +123,41 @@ class ResearchRepositoryTest {
 
         assertEquals("SVG", repository.loadSvg(pilot, false, svgDecoder))
         assertEquals(pilot.svg, publishedReads.last())
+    }
+
+    @Test
+    fun readsRelativeChangesAndNamedReferencesWhileKeepingOlderObservations() {
+        val repository = repository { path ->
+            val bytes = readFixture(path)
+            if (path != pilot.brief) bytes else {
+                val brief = JSONObject(bytes.decodeToString())
+                val rows = brief.getJSONArray("panels").getJSONObject(0).getJSONArray("rows")
+                val original = rows.getJSONObject(0)
+                fun copyRow() = JSONObject(original.toString())
+                rows.put(copyRow().put("relative_change_pct", -7.41).put("comparison_label", " 90-day ref. "))
+                rows.put(copyRow().put("relative_change_pct", 0).also { it.remove("change") })
+                rows.put(copyRow().put("relative_change_pct", JSONObject.NULL).put("comparison_label", " "))
+                rows.put(copyRow().put("relative_change_pct", "NaN").put("comparison_label", 4))
+                rows.put(copyRow().put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
+                    .put("relative_change_pct", 10).put("comparison_label", "90-day ref."))
+                brief.toString().encodeToByteArray()
+            }
+        }
+        val rows = checkNotNull(repository.loadBrief(pilot, false)).panels.first().rows
+        assertNull(rows[0].relativeChangePct)
+        assertEquals(-7.41, rows[1].relativeChangePct)
+        assertEquals(-0.2, rows[1].change)
+        assertEquals("90-day ref.", rows[1].comparisonLabel)
+        assertEquals("2026-11-01", rows[1].previous?.date)
+        assertEquals(0.0, rows[2].relativeChangePct)
+        assertNull(rows[2].change)
+        assertEquals("2026-11-01", rows[2].previous?.date)
+        for (row in rows.drop(3)) {
+            assertNull(row.relativeChangePct)
+            assertNull(row.comparisonLabel)
+        }
+        assertEquals(-0.2, rows[4].change)
+        assertNull(rows[5].previous)
     }
 
     @Test

@@ -244,7 +244,13 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand chart").performClick()
         compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
-        compose.onNodeWithText("‹  AI Arena").performClick()
+        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
+        val arenaTab = compose.onNode(hasText("AI Arena") and hasClickAction())
+        arenaTab.performClick()
+        awaitText("‹  AI Arena")
+        arenaTab.performClick()
+        compose.onNode(hasText("AI Arena") and heading).assertIsDisplayed()
+        arenaTab.performClick()
         compose.onNodeWithText("ChatGPT Risk Aware").assertIsDisplayed()
         compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
         compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
@@ -328,7 +334,13 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("View brief").performClick()
         awaitText("Example core inflation")
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
-        compose.onNodeWithText("‹ Research Library").performClick()
+        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
+        val researchTab = compose.onNode(hasText("Research") and hasClickAction())
+        researchTab.performClick()
+        awaitText("‹ Research Library")
+        researchTab.performClick()
+        compose.onNode(hasText("Research Library") and heading).assertIsDisplayed()
+        researchTab.performClick()
         val legacyTitle = "Federal Reserve Balance-Sheet Mirror Board"
         compose.onNodeWithText(legacyTitle).performClick()
         awaitText("Published SVG chart")
@@ -395,7 +407,18 @@ class StrategyLibraryUiTest {
         awaitText("ChatGPT Risk Aware")
         list.performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNode(hasText("Research") and heading).assertExists()
-        compose.onNodeWithText("Inflation and Labor Dashboard").assertIsDisplayed()
+        val dashboard = compose.onNodeWithText("Inflation and Labor Dashboard")
+        val position = dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top
+        dashboard.performClick()
+        awaitText("‹  Saved")
+        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
+        val savedTab = compose.onNode(hasText("Saved") and hasClickAction())
+        savedTab.performClick()
+        awaitText("‹  Saved")
+        savedTab.performClick()
+        assertEquals(position, dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+        savedTab.performClick()
+        assertEquals(position, dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top)
     }
 
     @Test
@@ -509,12 +532,16 @@ class StrategyLibraryUiTest {
                 val inflation = panel.getJSONArray("rows").getJSONObject(0)
                 inflation.getJSONObject("latest").put("value", 3.73291)
                 inflation.put("change_unit", "percentage points").put("change", 0.122)
+                val reference = JSONObject(inflation.toString())
+                    .put("label", "Daily funding versus 90-day reference")
+                    .put("relative_change_pct", -7.41).put("comparison_label", "90-day ref.")
+                reference.getJSONObject("previous").put("date", "2026-09-02")
                 val balances = JSONObject()
                     .put("label", longLabel).put("source", "Example values")
                     .put("unit", "billions of U.S. dollars").put("change_unit", "billions of U.S. dollars")
                     .put("latest", JSONObject().put("date", "2026-10-01").put("value", 3001.0))
                     .put("previous", JSONObject.NULL).put("change", JSONObject.NULL)
-                panel.put("rows", JSONArray().put(inflation).put(balances))
+                panel.put("rows", JSONArray().put(inflation).put(reference).put(balances))
                 brief.put("panels", JSONArray().put(panel)).toString().encodeToByteArray()
             }
         }
@@ -532,6 +559,10 @@ class StrategyLibraryUiTest {
         list.performScrollToNode(hasText("3.73%\n2026-12-01"))
         compose.onNodeWithText("2.70%\n2026-11-01").assertExists()
         compose.onNodeWithContentDescription("+0.12 percentage points").assertExists()
+        list.performScrollToNode(hasText("90-day ref."))
+        compose.onNodeWithText("90-day ref.").assertIsDisplayed()
+        compose.onNodeWithText("2.70%\n2026-09-02").assertExists()
+        compose.onNodeWithText("-7.41%").assertExists()
 
         val longValue = "3,001.00 · 2026-10-01"
         val labelWithUnit = "$longLabel (billions of U.S. dollars)"

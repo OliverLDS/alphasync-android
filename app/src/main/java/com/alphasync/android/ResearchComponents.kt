@@ -100,7 +100,7 @@ internal fun ResearchEntryCard(
 internal fun ResearchMetricTable(
     values: List<Pair<String, String?>>,
     valueWeight: Float? = null,
-    valueDescriptions: Map<String, String> = emptyMap(),
+    valueDescriptions: Map<Int, String> = emptyMap(),
 ) {
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(horizontal = 14.dp)) {
@@ -112,7 +112,7 @@ internal fun ResearchMetricTable(
                 ) {
                     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     val valueColumn = valueWeight?.let { Modifier.weight(it) } ?: Modifier
-                    val description = valueDescriptions[label]
+                    val description = valueDescriptions[index]
                     Text(
                         value ?: "Unavailable",
                         if (description == null) valueColumn else valueColumn.clearAndSetSemantics {

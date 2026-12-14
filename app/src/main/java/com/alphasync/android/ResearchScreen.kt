@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,8 +55,9 @@ import kotlinx.coroutines.withContext
 internal fun ResearchScreen(
     repository: ResearchRepository,
     saved: SavedItems = remember { SavedItems() },
+    selectedEntry: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
 ) {
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by selectedEntry
     var attempt by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val libraryState by rememberCatalogState(repository.catalog, attempt)
@@ -63,10 +65,8 @@ internal fun ResearchScreen(
     var openCatalog by remember { mutableStateOf<ResearchLibrary?>(null) }
     val detail = openCatalog ?: library
     val plot = detail?.entries?.firstOrNull { it.id == selectedId }
-    val close = {
-        selectedId = null
-        openCatalog = null
-    }
+    LaunchedEffect(selectedId) { if (selectedId == null) openCatalog = null }
+    val close = { selectedId = null }
     BackHandler(selectedId != null, onBack = close)
     if (detail != null && plot != null) {
         key(plot.id) {
@@ -317,7 +317,7 @@ internal fun ResearchBriefRow(row: BriefRow) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(row.source, style = MaterialTheme.typography.bodySmall)
-        if (row.previous == null && row.change == null) {
+        if (row.previous == null) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                 Text(
                     display.latest?.replace("\n", " · ") ?: "Unavailable",
@@ -329,11 +329,11 @@ internal fun ResearchBriefRow(row: BriefRow) {
             ResearchMetricTable(
                 listOf(
                     "Latest" to display.latest,
-                    "Previous" to display.previous,
+                    (row.comparisonLabel ?: "Previous") to display.previous,
                     "Change" to display.change,
                 ),
                 valueWeight = 1.4f,
-                valueDescriptions = display.spokenChange?.let { mapOf("Change" to it) }.orEmpty(),
+                valueDescriptions = display.spokenChange?.let { mapOf(2 to it) }.orEmpty(),
             )
         }
     }

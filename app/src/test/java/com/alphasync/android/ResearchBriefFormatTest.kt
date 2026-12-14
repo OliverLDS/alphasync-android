@@ -76,6 +76,16 @@ class ResearchBriefFormatTest {
     }
 
     @Test
+    fun prefersAReportedRelativeChangeInPercentUnits() {
+        val row = brief("USD trillions", 0.006683, 0.001349, 0.005334)
+        assertEquals("+12.34%", formatResearchBriefRow(row.copy(relativeChangePct = 12.34), format).change)
+        val negative = row.copy(relativeChangePct = -7.41, change = null)
+        assertEquals("-7.41%", formatResearchBriefRow(negative, format).change)
+        assertEquals("0.00%", formatResearchBriefRow(row.copy(relativeChangePct = 0.0), format).change)
+        assertEquals("+5.33", formatResearchBriefRow(row, format).change)
+    }
+
+    @Test
     fun keepsAxisEndpointsCompactAndDistinctAtDifferentMagnitudes() {
         val dollars = formatResearchPanelAxis(-0.154822, 0.171927, "USD trillions")
         assertEquals("\$bn", dollars.unit)

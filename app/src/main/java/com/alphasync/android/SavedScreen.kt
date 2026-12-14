@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +49,9 @@ internal fun SavedScreen(
     arena: ArenaRepository,
     research: ResearchRepository,
     saved: SavedItems,
+    selectedEntry: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
 ) {
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by selectedEntry
     var openRow by remember { mutableStateOf<SavedRow?>(null) }
     var chartBegan by remember { mutableStateOf<Long?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -78,11 +81,16 @@ internal fun SavedScreen(
     }
 
     val groups = listOfNotNull(daily, fourHour, arenaGroup, researchGroup)
-    val entry = openRow ?: groups.firstNotNullOfOrNull { group -> group.rows.find { it.id == selectedId } }
-    val close = {
-        selectedId = null
-        openRow = null
+    val entry = selectedId?.let { id ->
+        openRow?.takeIf { it.id == id } ?: groups.firstNotNullOfOrNull { group -> group.rows.find { it.id == id } }
     }
+    LaunchedEffect(selectedId) {
+        if (selectedId == null) {
+            openRow = null
+            chartBegan = null
+        }
+    }
+    val close = { selectedId = null }
     BackHandler(selectedId != null, onBack = close)
     if (entry != null) {
         Column(Modifier.fillMaxSize()) { entry.detail(chartBegan, close) }

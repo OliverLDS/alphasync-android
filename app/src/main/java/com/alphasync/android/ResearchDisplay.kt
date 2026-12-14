@@ -46,9 +46,17 @@ internal fun formatResearchBriefRow(row: BriefRow, format: NumberFormat): Resear
         val suffix = if (observationUnit.shared) "" else observationUnit.label
         "${formatResearchBriefValue(format, value, suffix)}\n${it.date}"
     }
-    val changeValue = row.change?.let { BigDecimal.valueOf(it).scaleByPowerOfTen(changeUnit.power) }
+    val relative = row.relativeChangePct
+    val changeValue = (relative ?: row.change)?.let {
+        BigDecimal.valueOf(it).scaleByPowerOfTen(if (relative == null) changeUnit.power else 0)
+    }
     val change = changeValue?.let {
-        formatResearchBriefValue(format, it, if (sharedChange) "" else changeUnit.label, signed = true)
+        val suffix = when {
+            relative != null -> "%"
+            sharedChange -> ""
+            else -> changeUnit.label
+        }
+        formatResearchBriefValue(format, it, suffix, signed = true)
     }
     return ResearchBriefDisplay(
         title = if (observationUnit.shared) "${row.label} (${observationUnit.label})" else row.label,
@@ -58,7 +66,9 @@ internal fun formatResearchBriefRow(row: BriefRow, format: NumberFormat): Resear
         latest = observationText(row.latest),
         previous = observationText(row.previous),
         change = change,
-        spokenChange = if (changeValue != null && !sharedChange && changeUnit.spokenLabel != changeUnit.label) {
+        spokenChange = if (relative == null && changeValue != null && !sharedChange &&
+            changeUnit.spokenLabel != changeUnit.label
+        ) {
             formatResearchBriefValue(format, changeValue, changeUnit.spokenLabel, signed = true)
         } else null,
     )

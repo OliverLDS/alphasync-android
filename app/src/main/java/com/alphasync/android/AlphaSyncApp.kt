@@ -48,6 +48,9 @@ internal fun AlphaSyncApp(
 ) {
     var destinationName by rememberSaveable { mutableStateOf(Destination.LIBRARY.name) }
     val selectedStrategy = rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedArena = rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedResearch = rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedSaved = rememberSaveable { mutableStateOf<String?>(null) }
     val destination = Destination.valueOf(destinationName)
     val state = rememberSaveableStateHolder()
     BackHandler(destination != Destination.LIBRARY) { destinationName = Destination.LIBRARY.name }
@@ -66,10 +69,17 @@ internal fun AlphaSyncApp(
                         NavigationBarItem(
                             selected = screen == destination,
                             onClick = {
-                                if (screen == Destination.LIBRARY && screen == destination) {
-                                    selectedStrategy.value = null
+                                if (screen == destination) {
+                                    val selection = when (screen) {
+                                        Destination.LIBRARY -> selectedStrategy
+                                        Destination.ARENA -> selectedArena
+                                        Destination.RESEARCH -> selectedResearch
+                                        Destination.SAVED -> selectedSaved
+                                    }
+                                    selection.value = null
+                                } else {
+                                    destinationName = screen.name
                                 }
-                                destinationName = screen.name
                             },
                             icon = { DestinationIcon(screen) },
                             label = {
@@ -91,9 +101,9 @@ internal fun AlphaSyncApp(
             state.SaveableStateProvider(destinationName) {
                 when (destination) {
                     Destination.LIBRARY -> StrategyLibraryApp(library, saved, selectedStrategy)
-                    Destination.ARENA -> ArenaScreen(arena, saved)
-                    Destination.RESEARCH -> ResearchScreen(research, saved)
-                    Destination.SAVED -> SavedScreen(library, arena, research, saved)
+                    Destination.ARENA -> ArenaScreen(arena, saved, selectedArena)
+                    Destination.RESEARCH -> ResearchScreen(research, saved, selectedResearch)
+                    Destination.SAVED -> SavedScreen(library, arena, research, saved, selectedSaved)
                 }
             }
         }

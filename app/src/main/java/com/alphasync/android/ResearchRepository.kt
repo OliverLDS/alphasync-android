@@ -47,6 +47,8 @@ internal data class BriefRow(
     val latest: BriefObservation?,
     val previous: BriefObservation?,
     val change: Double?,
+    val relativeChangePct: Double? = null,
+    val comparisonLabel: String? = null,
 )
 
 internal data class BriefObservation(val date: String, val value: Double)
@@ -235,9 +237,9 @@ private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: Strin
         val rows = panel.getJSONArray("rows").objects().map { row ->
             val latest = row.observation("latest")
             val previous = row.observation("previous")
-            val change = row.optionalNumber("change")
+            val change = if (row.has("change")) row.optionalNumber("change") else null
             if ((latest != null && previous != null && previous.date >= latest.date) ||
-                ((latest != null && previous != null) != (change != null))
+                (change != null && (latest == null || previous == null))
             ) {
                 throw JSONException("Invalid brief comparison")
             }
@@ -249,6 +251,11 @@ private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: Strin
                 latest = latest,
                 previous = previous,
                 change = change,
+                relativeChangePct = if (latest != null && previous != null) {
+                    (row.opt("relative_change_pct") as? Number)?.toDouble()?.takeIf { it.isFinite() }
+                } else null,
+                comparisonLabel = if (previous == null) null else
+                    (row.opt("comparison_label") as? String)?.trim()?.takeIf(String::isNotEmpty),
             )
         }
         if (rows.isEmpty()) throw JSONException("Empty research brief panel")
