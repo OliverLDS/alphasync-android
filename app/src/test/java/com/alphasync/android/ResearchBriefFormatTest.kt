@@ -76,6 +76,21 @@ class ResearchBriefFormatTest {
     }
 
     @Test
+    fun currencyUnitsStayDistinctAcrossBriefsAndCharts() {
+        val housing = formatResearchBriefRow(brief("USD billions", 246.7, 100.0, 146.7), format)
+        assertEquals("WALCL (\$bn)", housing.title)
+        assertEquals("246.70\n2026-12-01", housing.latest)
+        val flows = formatResearchBriefRow(brief("EUR trillions", 0.45, 0.32, 0.13), format)
+        assertEquals("WALCL (€bn)", flows.title)
+        assertEquals("WALCL, billions of euros", flows.spokenTitle)
+        assertEquals("450.00\n2026-12-01", flows.latest)
+        assertEquals("+130.00", flows.change)
+        assertEquals("€bn", formatResearchPanelAxis(0.32, 0.45, "EUR trillions").unit)
+        assertEquals("\$tn", formatResearchPanelAxis(1100.0, 2400.0, "USD billions").unit)
+        assertEquals("index pts", formatResearchPanelAxis(100.0, 170.0, "index points").unit)
+    }
+
+    @Test
     fun prefersAReportedRelativeChangeInPercentUnits() {
         val row = brief("USD trillions", 0.006683, 0.001349, 0.005334)
         assertEquals("+12.34%", formatResearchBriefRow(row.copy(relativeChangePct = 12.34), format).change)

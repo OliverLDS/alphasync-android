@@ -654,6 +654,32 @@ class StrategyLibraryUiTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun researchTrackerLoadsOnTapAndShowsRevisionAndInitialVintage() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path ->
+            reads.add(path)
+            readFixture(path)
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        awaitText(INFLATION_TRACKER_TITLE)
+        assertFalse(reads.contains(INFLATION_RELEASES_PATH))
+        compose.onNodeWithText(INFLATION_TRACKER_TITLE).performClick()
+        awaitText("October 2026")
+        compose.onNodeWithText("Forecast source · Econvitals archive").assertIsDisplayed()
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Official print"))
+        compose.onAllNodesWithText("Official release").fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
+        list.performScrollToNode(hasText("September 2026"))
+        list.performScrollToNode(hasText("Initial vintage date", substring = true))
+        list.performScrollToNode(hasText("0.3249%", substring = true))
+        assertEquals(1, reads.count { it == INFLATION_RELEASES_PATH })
+        compose.onNodeWithText("‹ Research Library").performClick()
+        compose.onNodeWithText(INFLATION_TRACKER_TITLE).assertHasClickAction()
+    }
+
+    @Test
     fun researchPanelChartsStartCollapsedAndLoadOnlyTheTappedPanel() {
         val reads = ConcurrentLinkedQueue<String>()
         val bundled = AssetSource { path -> reads.add(path); readFixture(path) }

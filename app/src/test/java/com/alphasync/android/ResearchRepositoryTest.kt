@@ -40,6 +40,46 @@ class ResearchRepositoryTest {
     }
 
     @Test
+    fun readsNewBoardsThroughTheStandardBriefAndPanelContract() {
+        val boards = listOf(
+            Triple("household-credit-housing", "Household Credit & Housing", "USD billions"),
+            Triple("funding-liquidity", "Funding & Liquidity", "USD trillions"),
+            Triple("global-credit-capital-flows", "Global Credit & Capital Flows", "EUR trillions"),
+        )
+        val registry = JSONObject(readFixture(RESEARCH_LIBRARY_PATH).decodeToString())
+        val template = registry.getJSONArray("plots").getJSONObject(0)
+        val originalBrief = checkNotNull(pilot.brief)
+        val originalPanel = pilot.panelCharts.first()
+        val assets = mutableMapOf<String, ByteArray>()
+        val rows = JSONArray()
+        for ((id, title, unit) in boards) {
+            val briefPath = originalBrief.replace(pilot.id, id)
+            val panelPath = originalPanel.path.replace(pilot.id, id)
+            val panelLink = JSONObject().put("id", originalPanel.id).put("title", originalPanel.title).put("path", panelPath)
+            rows.put(JSONObject(template.toString()).put("id", id).put("canonical_slug", id).put("title", title)
+                .put("brief_table", briefPath).put("panel_charts", JSONArray().put(panelLink)))
+            val brief = JSONObject(readFixture(originalBrief).decodeToString()).put("plot_id", id)
+            brief.getJSONArray("panels").getJSONObject(0).getJSONArray("rows").getJSONObject(0)
+                .put("unit", unit).put("change_unit", unit)
+            assets[briefPath] = brief.toString().encodeToByteArray()
+            assets[panelPath] = JSONObject(readFixture(originalPanel.path).decodeToString())
+                .put("plot_id", id).put("unit", unit).toString().encodeToByteArray()
+        }
+        assets[RESEARCH_LIBRARY_PATH] = registry.put("plots", rows).toString().encodeToByteArray()
+        val repository = repository { path -> assets.getValue(path) }
+        val plots = repository.load().entries
+        assertEquals(boards.map { it.first }, plots.map { it.id })
+        for ((plot, board) in plots.zip(boards)) {
+            val detail = repository.loadDetail(plot, false, svgDecoder) as ResearchDetail.Brief
+            assertEquals(board.third, detail.value.panels.first().rows.first().unit)
+        }
+        assertFalse(publishedReads.any { "/panel-charts/" in it })
+        for ((plot, board) in plots.zip(boards)) {
+            assertEquals(board.third, repository.loadPanel(plot, plot.panelCharts.single(), false)?.unit)
+        }
+    }
+
+    @Test
     fun panelLinksRejectWrongReleaseAndUnsafePathsWithoutBreakingTheCatalog() {
         val raw = JSONObject(readFixture(RESEARCH_LIBRARY_PATH).decodeToString())
         val row = raw.getJSONArray("plots").getJSONObject(0)

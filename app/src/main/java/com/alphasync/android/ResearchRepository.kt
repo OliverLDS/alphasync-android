@@ -77,6 +77,19 @@ internal class ResearchRepository(
     }
     private val panelReads = Array(16) { Any() }
 
+    val inflationReleases = PublishedCatalog(
+        directory = cacheDirectory,
+        key = "us-inflation-releases",
+        bundled = { CatalogDocument(INFLATION_RELEASES_PATH, bundled.read(INFLATION_RELEASES_PATH)) },
+        published = if (fixtureOnly) null else ({
+            CatalogDocument(INFLATION_RELEASES_PATH, published.read(INFLATION_RELEASES_PATH))
+        }),
+        parse = { document, isSnapshot ->
+            if (document.path != INFLATION_RELEASES_PATH) throw JSONException("Invalid inflation release path")
+            parseInflationReleases(document.bytes, isSnapshot)
+        },
+    )
+
     val catalog = PublishedCatalog(
         directory = cacheDirectory,
         key = "research-library",

@@ -5,6 +5,7 @@ import java.math.MathContext
 import java.math.RoundingMode
 import java.text.NumberFormat
 import kotlin.math.abs
+import kotlin.math.pow
 
 private data class ResearchDisplayUnit(
     val label: String,
@@ -14,17 +15,31 @@ private data class ResearchDisplayUnit(
 )
 
 private fun researchDisplayUnit(raw: String, magnitude: Double): ResearchDisplayUnit = when (raw.lowercase()) {
-    "usd trillions" -> when {
-        magnitude >= 1.0 || magnitude == 0.0 -> ResearchDisplayUnit("\$tn", "trillions of U.S. dollars", shared = true)
-        magnitude >= 0.001 -> ResearchDisplayUnit("\$bn", "billions of U.S. dollars", power = 3, shared = true)
-        else -> ResearchDisplayUnit("\$mn", "millions of U.S. dollars", power = 6, shared = true)
-    }
+    "usd trillions" -> currencyUnit("\$", "U.S. dollars", 12, magnitude)
+    "usd billions" -> currencyUnit("\$", "U.S. dollars", 9, magnitude)
+    "eur trillions" -> currencyUnit("€", "euros", 12, magnitude)
     "basis points", "bp" -> ResearchDisplayUnit("bp", "basis points", shared = true)
     "thousands" -> ResearchDisplayUnit("k", "thousands", shared = true)
     "index (base 100)" -> ResearchDisplayUnit("base 100", "index with base 100", shared = true)
+    "index points" -> ResearchDisplayUnit("index pts", "index points", shared = true)
     "standardized beta" -> ResearchDisplayUnit("beta", "standardized beta", shared = true)
     "percentage points", "pp" -> ResearchDisplayUnit("pp", "percentage points")
     else -> ResearchDisplayUnit(raw, shared = raw != "%")
+}
+
+private fun currencyUnit(symbol: String, currency: String, sourcePower: Int, magnitude: Double): ResearchDisplayUnit {
+    val displayPower = when {
+        magnitude == 0.0 -> sourcePower
+        magnitude >= 10.0.pow(12 - sourcePower) -> 12
+        magnitude >= 10.0.pow(9 - sourcePower) -> 9
+        else -> 6
+    }
+    val (suffix, name) = when (displayPower) {
+        12 -> "tn" to "trillions"
+        9 -> "bn" to "billions"
+        else -> "mn" to "millions"
+    }
+    return ResearchDisplayUnit("$symbol$suffix", "$name of $currency", sourcePower - displayPower, shared = true)
 }
 
 internal data class ResearchBriefDisplay(

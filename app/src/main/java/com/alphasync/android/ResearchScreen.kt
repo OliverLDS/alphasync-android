@@ -68,6 +68,10 @@ internal fun ResearchScreen(
     LaunchedEffect(selectedId) { if (selectedId == null) openCatalog = null }
     val close = { selectedId = null }
     BackHandler(selectedId != null, onBack = close)
+    if (selectedId == INFLATION_RELEASES_PATH) {
+        InflationReleaseScreen(repository.inflationReleases, onBack = close)
+        return
+    }
     if (detail != null && plot != null) {
         key(plot.id) {
             ResearchPlotDetail(repository, plot, detail.isSnapshot, saved,
@@ -80,16 +84,21 @@ internal fun ResearchScreen(
         ResearchHeading("Research Library", showBrand = false, action = {
             RefreshButton("Research", libraryState) { attempt++ }
         })
-        when (val result = libraryState) {
-            LoadState.Loading -> LoadingIndicator("Loading Research Library")
-            LoadState.Failed -> RetryMessage("Research Library could not be loaded") { attempt++ }
-            is LoadState.Ready -> {
-                val data = result.value
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = INFLATION_RELEASES_PATH) {
+                ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Core CPI and Core PCE") {
+                    selectedId = INFLATION_RELEASES_PATH
+                }
+            }
+            when (val result = libraryState) {
+                LoadState.Loading -> item { LoadingIndicator("Loading Research Library") }
+                LoadState.Failed -> item { RetryMessage("Research Library could not be loaded") { attempt++ } }
+                is LoadState.Ready -> {
+                    val data = result.value
                     researchSource(data, result.lastRefreshFailed)?.let { notice ->
                         item { Text(notice, style = MaterialTheme.typography.bodySmall) }
                     }
