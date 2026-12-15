@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -677,6 +678,45 @@ class StrategyLibraryUiTest {
         assertEquals(1, reads.count { it == INFLATION_RELEASES_PATH })
         compose.onNodeWithText("‹ Research Library").performClick()
         compose.onNodeWithText(INFLATION_TRACKER_TITLE).assertHasClickAction()
+    }
+
+    @Test
+    fun fiveResearchTracesKeepTheirLegendPatternsInFullscreenWithoutReloading() {
+        val fixture = AssetSource(::readFixture)
+        val plot = ResearchRepository(fixture, fixture, fixtureOnly = true).load().entries.first()
+        val link = plot.panelCharts.first()
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path ->
+            reads.add(path)
+            val asset = JSONObject(readFixture(path).decodeToString())
+            val sample = asset.getJSONArray("series").getJSONObject(0)
+            val lines = JSONArray()
+            repeat(5) { index ->
+                lines.put(JSONObject(sample.toString()).put("label", "Series ${index + 1}").put("source", "Fixture"))
+            }
+            asset.put("series", lines).toString().encodeToByteArray()
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchPanelCard(repository, plot, link, true) {} } }
+        compose.onNodeWithText(link.title).performClick()
+        awaitText("Series 5 · Fixture")
+        val dialog = hasAnyAncestor(isDialog())
+        val patterns = listOf("Solid line", "Long dashes", "Short dashes", "Dash and dot", "Two dashes and a dot")
+        fun assertLegend(fullscreen: Boolean) {
+            patterns.forEachIndexed { index, pattern ->
+                val chart = if (fullscreen) dialog else !dialog
+                compose.onNode(hasText("Series ${index + 1} · Fixture") and chart)
+                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, pattern))
+            }
+        }
+        assertLegend(fullscreen = false)
+        compose.onNodeWithContentDescription("Expand chart").performClick()
+        compose.onNode(isDialog()).assertExists()
+        assertLegend(fullscreen = true)
+        compose.onNodeWithContentDescription("Exit fullscreen").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertLegend(fullscreen = false)
+        assertEquals(listOf(link.path), reads.toList())
     }
 
     @Test
