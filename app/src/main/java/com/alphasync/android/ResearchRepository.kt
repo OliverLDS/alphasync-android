@@ -41,7 +41,11 @@ internal data class ResearchBrief(val dataAsOf: String, val panels: List<BriefPa
         .keys.filterNotNull()
 }
 
-internal data class BriefPanel(val title: String, val rows: List<BriefRow>)
+internal data class BriefPanel(
+    val title: String,
+    val rows: List<BriefRow>,
+    val snapshot: ResearchSnapshotGroup? = null,
+)
 
 internal data class BriefRow(
     val label: String,
@@ -251,34 +255,59 @@ private fun parseResearchBrief(bytes: ByteArray, plotId: String, plotDate: Strin
     val date = root.dateOrNull("data_as_of") ?: throw JSONException("Missing brief data date")
     if (plotDate != null && date != plotDate) throw JSONException("Brief data date does not match its plot")
     val panels = root.getJSONArray("panels").objects().map { panel ->
-        val rows = panel.getJSONArray("rows").objects().map { row ->
-            val latest = row.observation("latest")
-            val previous = row.observation("previous")
-            val change = if (row.has("change")) row.optionalNumber("change") else null
-            if ((latest != null && previous != null && previous.date >= latest.date) ||
-                (change != null && (latest == null || previous == null))
-            ) {
-                throw JSONException("Invalid brief comparison")
-            }
-            BriefRow(
-                label = row.nonBlank("label"),
-                unit = row.nonBlank("unit"),
-                changeUnit = row.nonBlank("change_unit"),
-                source = row.nonBlank("source"),
-                latest = latest,
-                previous = previous,
-                change = change,
-                relativeChangePct = if (latest != null && previous != null) {
-                    (row.opt("relative_change_pct") as? Number)?.toDouble()?.takeIf { it.isFinite() }
-                } else null,
-                comparisonLabel = (row.opt("comparison_label") as? String)?.trim()?.takeIf(String::isNotEmpty),
-            )
-        }
+        if (panel.opt("layout") == "snapshot") return@map parseSnapshotPanel(panel)
+        val rows = panel.getJSONArray("rows").objects().map(::parseBriefRow)
         if (rows.isEmpty()) throw JSONException("Empty research brief panel")
         BriefPanel(panel.nonBlank("title"), rows)
     }
     if (panels.isEmpty()) throw JSONException("Empty research brief")
     return ResearchBrief(date, panels)
+}
+
+private fun parseSnapshotPanel(panel: JSONObject): BriefPanel {
+    val title = panel.nonBlank("title")
+    val anchor = panel.dateOrNull("anchor_date")
+    val end = panel.dateOrNull("observation_date")
+    if ((anchor == null) != (end == null) || (anchor != null && end != null && anchor >= end)) {
+        throw JSONException("Invalid snapshot window")
+    }
+    val rows = mutableListOf<BriefRow>()
+    val sections = panel.getJSONArray("groups").objects().map { group ->
+        val entries = group.getJSONArray("rows").objects().map(::parseBriefRow)
+        if (entries.isEmpty() || entries.any { row ->
+                row.unit != "USD billions" || row.previous != null || row.change != null ||
+                    (row.latest != null && row.latest.date != end)
+            }
+        ) throw JSONException("Invalid snapshot values")
+        rows.addAll(entries)
+        ResearchSnapshotSection(group.nonBlank("title"), entries.map { ResearchSnapshotValue(it.label, it.latest?.value) })
+    }
+    if (sections.isEmpty()) throw JSONException("Empty snapshot")
+    return BriefPanel(title, rows, ResearchSnapshotGroup(title, anchor, end, "\$bn", sections))
+}
+
+private fun parseBriefRow(row: JSONObject): BriefRow {
+    val latest = row.observation("latest")
+    val previous = row.observation("previous")
+    val change = if (row.has("change")) row.optionalNumber("change") else null
+    if ((latest != null && previous != null && previous.date >= latest.date) ||
+        (change != null && (latest == null || previous == null))
+    ) {
+        throw JSONException("Invalid brief comparison")
+    }
+    return BriefRow(
+        label = row.nonBlank("label"),
+        unit = row.nonBlank("unit"),
+        changeUnit = row.nonBlank("change_unit"),
+        source = row.nonBlank("source"),
+        latest = latest,
+        previous = previous,
+        change = change,
+        relativeChangePct = if (latest != null && previous != null) {
+            (row.opt("relative_change_pct") as? Number)?.toDouble()?.takeIf { it.isFinite() }
+        } else null,
+        comparisonLabel = (row.opt("comparison_label") as? String)?.trim()?.takeIf(String::isNotEmpty),
+    )
 }
 
 private fun JSONObject.asset(key: String, releasePrefix: String, directory: String, extension: String): String? {

@@ -319,7 +319,16 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Shared data through 2026-10-01").assertIsDisplayed()
         compose.onNodeWithText("2026-12-01", substring = true).assertIsDisplayed()
         compose.onNodeWithText("2026-11-01", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Open on web").assertHasClickAction()
+        val openWeb = compose.onNodeWithContentDescription("Open on web").assertHasClickAction()
+        val fullChart = compose.onNodeWithContentDescription("View full chart").assertHasClickAction()
+        val webBounds = openWeb.getUnclippedBoundsInRoot()
+        val chartBounds = fullChart.getUnclippedBoundsInRoot()
+        assertEquals(webBounds.top, chartBounds.top)
+        assertTrue(webBounds.right <= chartBounds.left)
+        assertTrue(webBounds.width >= 48.dp && chartBounds.width >= 48.dp)
+        val panel = compose.onNodeWithText("Inflation history example")
+        panel.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        assertTrue(panel.getUnclippedBoundsInRoot().top < compose.onNodeWithText("Example core inflation").getUnclippedBoundsInRoot().top)
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNodeWithText("90-day reference unavailable").assertDoesNotExist()
         assertFalse(reads.any { "/plots/" in it })
@@ -330,10 +339,11 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText(summary).assertDoesNotExist()
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("View chart"))
-        compose.onNodeWithText("View chart").performClick()
-        awaitText("Published SVG chart")
-        compose.onNodeWithText("View brief").performClick()
+        fullChart.performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription("Exit fullscreen").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Exit fullscreen").performClick()
         awaitText("Example core inflation")
         compose.onNodeWithText("Published SVG chart").assertDoesNotExist()
         compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
@@ -346,8 +356,11 @@ class StrategyLibraryUiTest {
         val legacyTitle = "Federal Reserve Balance-Sheet Mirror Board"
         compose.onNodeWithText(legacyTitle).performClick()
         awaitText("Published SVG chart")
-        compose.onNodeWithContentDescription("Expand chart").performClick()
-        compose.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("View full chart").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription("Exit fullscreen").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Exit fullscreen").performClick()
     }
 
     @Test
@@ -678,6 +691,55 @@ class StrategyLibraryUiTest {
         assertEquals(1, reads.count { it == INFLATION_RELEASES_PATH })
         compose.onNodeWithText("‹ Research Library").performClick()
         compose.onNodeWithText(INFLATION_TRACKER_TITLE).assertHasClickAction()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun releaseTrackerShowsJobsAndGrowthInTheirPublishedUnits() {
+        val bundled = AssetSource { path ->
+            val bytes = readFixture(path)
+            if (path == INFLATION_RELEASES_PATH) extendedReleaseTrackerFixture(bytes) else bytes
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        compose.onNodeWithText(INFLATION_TRACKER_TITLE).performClick()
+        awaitText("October 2026")
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Headline CPI"))
+        compose.onNodeWithText("Headline CPI").assertIsDisplayed()
+        compose.onNodeWithText("Jobs").performClick().assertIsSelected()
+        awaitText("Payroll change")
+        list.performScrollToNode(hasText("-45.00 k jobs"))
+        compose.onNodeWithText("-45.00 k jobs").assertIsDisplayed()
+        list.performScrollToNode(hasText("4.50%"))
+        compose.onNodeWithText("4.50%").assertIsDisplayed()
+        compose.onNodeWithText("Growth").performClick().assertIsSelected()
+        awaitText("Q3 2026")
+        compose.onNodeWithText("2.10%").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun researchSnapshotUsesOneDatedTableWithItemAndValueColumns() {
+        val bundled = AssetSource { path ->
+            val bytes = readFixture(path)
+            if ("/brief-tables/" in path) groupedResearchBriefFixture(bytes) else bytes
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
+        awaitText("Panel charts")
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Change since the anchor"))
+        compose.onNodeWithText("2026-11-01 – 2026-12-01 · \$bn").assertExists()
+        compose.onAllNodesWithText("Item").assertCountEquals(1)
+        compose.onAllNodesWithText("Value").assertCountEquals(1)
+        compose.onNodeWithText("Assets").assertExists()
+        compose.onNodeWithText("Liabilities and absorption factors").assertExists()
+        compose.onNodeWithText("+6.68").assertExists()
+        compose.onNodeWithText("-1.35").assertExists()
+        list.performScrollToNode(hasText("Example core inflation"))
+        compose.onNodeWithText("Example core inflation").assertIsDisplayed()
     }
 
     @Test

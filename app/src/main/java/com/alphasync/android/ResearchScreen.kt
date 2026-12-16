@@ -7,9 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +32,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +49,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -90,7 +90,7 @@ internal fun ResearchScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = INFLATION_RELEASES_PATH) {
-                ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Core CPI and Core PCE") {
+                ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Inflation, jobs and growth") {
                     selectedId = INFLATION_RELEASES_PATH
                 }
             }
@@ -183,7 +183,6 @@ private fun ResearchThumbnail(repository: ResearchRepository, plot: ResearchPlot
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ResearchPlotDetail(
     repository: ResearchRepository,
@@ -202,10 +201,9 @@ internal fun ResearchPlotDetail(
     }
     val uriHandler = LocalUriHandler.current
     var webFailed by remember { mutableStateOf(false) }
-    var showSvg by rememberSaveable { mutableStateOf(false) }
+    var fullChart by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable(plot.id) { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val openWeb: () -> Unit = {
         webFailed = try {
             uriHandler.openUri(plot.webUrl)
@@ -254,67 +252,62 @@ internal fun ResearchPlotDetail(
                 date?.let { Text("Shared data through $it", style = MaterialTheme.typography.bodySmall) }
                 val notice = if (isSnapshot) "Bundled snapshot" else "Cached data".takeIf { lastRefreshFailed }
                 notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = openWeb) { Text("Open on web") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ResearchDetailIcon("Open on web", InterfaceGlyph.ExternalLink, openWeb)
+                    if (plot.svg != null) {
+                        ResearchDetailIcon("View full chart", InterfaceGlyph.Chart) { fullChart = true }
+                    }
                 }
                 if (webFailed) Text("Could not open a browser", style = MaterialTheme.typography.bodySmall)
             }
-            when (val detail = state) {
-                null -> item { LoadingIndicator("Loading research") }
-                ResearchDetail.Website -> item { Text("Published chart unavailable in the app") }
-                is ResearchDetail.Svg -> item { PublishedSvgViewer(detail.value, plot.title, plot.title) }
-                is ResearchDetail.Brief -> {
-                    if (plot.svg != null) {
-                        item(key = "chart-toggle") {
-                            TextButton(onClick = { showSvg = !showSvg }) {
-                                Text(if (showSvg) "View brief" else "View chart")
-                            }
-                        }
-                    }
-                    if (showSvg) {
-                        item { ResearchFullChart(repository, plot, isSnapshot) }
-                    } else {
-                        items(detail.value.unavailableComparisons) { label ->
-                            val reference = if (label.endsWith(" ref.", ignoreCase = true)) {
-                                "${label.dropLast(5)} reference"
-                            } else label
-                            Text(
-                                "$reference unavailable",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        for (panel in detail.value.panels) {
-                            item {
-                                Text(
-                                    panel.title,
-                                    Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
-                            }
-                            items(panel.rows) { row -> ResearchBriefRow(row) }
-                        }
-                    }
-                }
-            }
-            if (!showSvg && plot.panelCharts.isNotEmpty()) {
+            if (plot.panelCharts.isNotEmpty()) {
                 item {
                     Text("Panel charts", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 }
                 items(plot.panelCharts, key = { panel -> "panel-chart:${panel.id}" }) { panel ->
                     ResearchPanelCard(repository, plot, panel, isSnapshot) {
-                        if (plot.svg != null && brief != null) {
-                            showSvg = true
-                            scope.launch { listState.scrollToItem(0) }
-                        } else if (state is ResearchDetail.Svg<*>) {
-                            scope.launch { listState.scrollToItem(0) }
-                        } else {
-                            openWeb()
+                        if (plot.svg != null) fullChart = true else openWeb()
+                    }
+                }
+            }
+            when (val detail = state) {
+                null -> item { LoadingIndicator("Loading research") }
+                ResearchDetail.Website -> item { Text("Published chart unavailable in the app") }
+                is ResearchDetail.Svg -> item {
+                    Text("Published SVG chart", style = MaterialTheme.typography.bodySmall)
+                    PublishedSvgImage(detail.value, plot.title)
+                }
+                is ResearchDetail.Brief -> {
+                    items(detail.value.unavailableComparisons) { label ->
+                        val reference = if (label.endsWith(" ref.", ignoreCase = true)) {
+                            "${label.dropLast(5)} reference"
+                        } else label
+                        Text(
+                            "$reference unavailable",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    for (panel in detail.value.panels) {
+                        if (panel.snapshot != null) {
+                            item { ResearchSnapshotTable(panel.snapshot) }
+                            continue
                         }
+                        item {
+                            Text(
+                                panel.title,
+                                Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        }
+                        items(panel.rows) { row -> ResearchBriefRow(row) }
                     }
                 }
             }
         }
+    }
+    if (fullChart) ResearchFullChart(repository, plot, isSnapshot, (state as? ResearchDetail.Svg)?.value) {
+        fullChart = false
     }
 }
 
@@ -359,19 +352,38 @@ internal fun ResearchBriefRow(row: BriefRow) {
 }
 
 @Composable
-private fun ResearchFullChart(repository: ResearchRepository, plot: ResearchPlot, isSnapshot: Boolean) {
-    val state = key(plot, isSnapshot) {
-        val loaded by produceState<LoadState<Bitmap>>(LoadState.Loading, repository) {
-            value = withContext(Dispatchers.IO) {
-                repository.loadSvg(plot, isSnapshot, ::decodeSvg)?.let { LoadState.Ready(it) } ?: LoadState.Failed
-            }
+private fun ResearchDetailIcon(label: String, glyph: InterfaceGlyph, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { contentDescription = label },
+    ) { InterfaceIcon(glyph) }
+}
+
+@Composable
+private fun ResearchFullChart(
+    repository: ResearchRepository,
+    plot: ResearchPlot,
+    isSnapshot: Boolean,
+    inlineSvg: Bitmap?,
+    onClose: () -> Unit,
+) {
+    val state by produceState<LoadState<Bitmap>>(LoadState.Loading, repository, plot, isSnapshot, inlineSvg) {
+        value = withContext(Dispatchers.IO) {
+            (inlineSvg ?: repository.loadSvg(plot, isSnapshot, ::decodeSvg))?.let { LoadState.Ready(it) }
+                ?: LoadState.Failed
         }
-        loaded
     }
     when (val chart = state) {
-        LoadState.Loading -> LoadingIndicator("Loading published chart")
-        LoadState.Failed -> Text("Published chart unavailable in the app")
-        is LoadState.Ready -> PublishedSvgViewer(chart.value, plot.title, plot.title)
+        is LoadState.Ready -> PublishedSvgDialog(chart.value, plot.title, plot.title, onClose)
+        else -> AlertDialog(
+            onDismissRequest = onClose,
+            text = {
+                if (chart is LoadState.Failed) Text("Published chart unavailable in the app")
+                else LoadingIndicator("Loading published chart")
+            },
+            confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        )
     }
 }
 

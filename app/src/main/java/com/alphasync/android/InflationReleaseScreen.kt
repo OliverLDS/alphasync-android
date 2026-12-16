@@ -2,6 +2,8 @@ package com.alphasync.android
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -31,10 +36,12 @@ import java.time.format.FormatStyle
 internal const val INFLATION_TRACKER_TITLE = "U.S. Release Tracker"
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun InflationReleaseScreen(catalog: PublishedCatalog<InflationReleases>, onBack: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val state by rememberCatalogState(catalog, attempt)
-    val listState = rememberLazyListState()
+    var category by rememberSaveable { mutableStateOf(ReleaseCategory.INFLATION) }
+    val listStates = rememberSaveableStateHolder()
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val monthFormat = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
     Column(Modifier.fillMaxSize()) {
@@ -44,35 +51,58 @@ internal fun InflationReleaseScreen(catalog: PublishedCatalog<InflationReleases>
         ResearchHeading(INFLATION_TRACKER_TITLE, showBrand = false, action = {
             RefreshButton("U.S. Release Tracker", state) { attempt++ }
         })
+        FlowRow(
+            Modifier.padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (item in ReleaseCategory.entries) {
+                FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item.label) })
+            }
+        }
         when (val result = state) {
             LoadState.Loading -> LoadingIndicator("Loading U.S. releases")
             LoadState.Failed -> RetryMessage("U.S. releases could not be loaded") { attempt++ }
-            is LoadState.Ready -> LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val data = result.value
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Data through ${data.asOf.format(dateFormat)} ET", style = MaterialTheme.typography.bodySmall)
-                        val notice = when {
-                            data.isSnapshot -> "Bundled snapshot"
-                            result.lastRefreshFailed -> "Cached data"
-                            else -> null
+            is LoadState.Ready -> listStates.SaveableStateProvider(category.name) {
+                LazyColumn(
+                    state = rememberLazyListState(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val data = result.value
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Data through ${data.asOf.format(dateFormat)} ET", style = MaterialTheme.typography.bodySmall)
+                            val notice = when {
+                                data.isSnapshot -> "Bundled snapshot"
+                                result.lastRefreshFailed -> "Cached data"
+                                else -> null
+                            }
+                            notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            if (category == ReleaseCategory.INFLATION) {
+                                Text(ReleaseUnit.MONTHLY_PERCENT.context, style = MaterialTheme.typography.bodySmall)
+                                Text("Forecast source · Econvitals archive", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
-                        notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                        Text("Month over month, seasonally adjusted", style = MaterialTheme.typography.bodySmall)
-                        Text("Forecast source · Econvitals archive", style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                if (data.byMonth.isEmpty()) item { Text("No releases available") }
-                for ((month, releases) in data.byMonth) {
-                    item(key = month.toString()) {
-                        Text(month.format(monthFormat), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    val unavailable = data.unavailableSeries[category].orEmpty()
+                    if (unavailable.isNotEmpty()) {
+                        item { Text("Unavailable · ${unavailable.joinToString()}", style = MaterialTheme.typography.bodySmall) }
                     }
-                    items(releases, key = { "$month:${it.series}" }) { release ->
-                        InflationReleaseCard(release, dateFormat)
+                    if (data.byMonth.values.none { entries -> entries.any { it.unit.category == category } }) {
+                        item { Text("No releases available") }
+                    }
+                    for ((month, releases) in data.byMonth) {
+                        val rows = releases.filter { it.unit.category == category }
+                        if (rows.isEmpty()) continue
+                        item(key = month.toString()) {
+                            val period = if (category == ReleaseCategory.GROWTH) {
+                                "Q${(month.monthValue - 1) / 3 + 1} ${month.year}"
+                            } else month.format(monthFormat)
+                            Text(period, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        }
+                        items(rows, key = { "$month:${it.series}" }) { release ->
+                            InflationReleaseCard(release, dateFormat)
+                        }
                     }
                 }
             }
@@ -88,8 +118,10 @@ private fun InflationReleaseCard(release: InflationRelease, dateFormat: DateTime
             maximumFractionDigits = 4
         }
     }
-    fun percent(value: Double?, date: LocalDate? = null): String? = value?.let {
-        val number = formatResearchBriefValue(format, BigDecimal.valueOf(it), "%")
+    fun observation(value: Double?, date: LocalDate? = null): String? = value?.let {
+        val number = formatResearchBriefValue(
+            format, BigDecimal.valueOf(it), release.unit.suffix, signed = release.unit == ReleaseUnit.MONTHLY_JOBS,
+        )
         if (date == null) number else "$number\n${date.format(dateFormat)}"
     }
     val official = release.officialPercent?.let { value ->
@@ -105,24 +137,31 @@ private fun InflationReleaseCard(release: InflationRelease, dateFormat: DateTime
     var openFailed by remember(release.officialUrl) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(release.measure, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (release.unit.category != ReleaseCategory.INFLATION) {
+            Text(release.unit.context, style = MaterialTheme.typography.bodySmall)
+        }
         release.releaseDate?.let {
             val label = if (release.fromInitialVintage) "Initial vintage date" else "Release date"
             Text("$label · ${it.format(dateFormat)}", style = MaterialTheme.typography.bodySmall)
         }
+        val changeUnit = if (release.unit == ReleaseUnit.MONTHLY_JOBS) "k jobs" else "pp"
         val difference = release.difference?.let {
-            formatResearchBriefValue(format, BigDecimal.valueOf(it), "pp", signed = true)
+            formatResearchBriefValue(format, BigDecimal.valueOf(it), changeUnit, signed = true)
         }
         val values = buildList {
-            add("Initial rate (ALFRED)" to percent(release.firstPrint))
+            val initial = if (release.unit == ReleaseUnit.MONTHLY_JOBS) "Initial change (ALFRED)" else "Initial rate (ALFRED)"
+            add(initial to observation(release.firstPrint))
             if (official != null) add("Official print" to official)
-            add("Latest revision" to percent(release.latestRevision, release.latestRevisionDate))
-            add("Econvitals estimate" to percent(release.estimate, release.estimateDate))
+            add("Latest revision" to observation(release.latestRevision, release.latestRevisionDate))
+            if (release.unit.category == ReleaseCategory.INFLATION || release.estimate != null) {
+                add("Econvitals estimate" to observation(release.estimate, release.estimateDate))
+            }
             if (difference != null) add("Initial minus estimate" to difference)
         }
         ResearchMetricTable(
             values,
             valueWeight = 1f,
-            valueDescriptions = difference?.let {
+            valueDescriptions = difference?.takeIf { changeUnit == "pp" }?.let {
                 mapOf(values.lastIndex to "${it.removeSuffix(" pp")} percentage points")
             }.orEmpty(),
         )

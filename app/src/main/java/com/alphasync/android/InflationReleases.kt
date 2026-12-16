@@ -12,11 +12,24 @@ internal data class InflationReleases(
     val asOf: LocalDate,
     val isSnapshot: Boolean,
     val byMonth: Map<YearMonth, List<InflationRelease>>,
+    val unavailableSeries: Map<ReleaseCategory, List<String>>,
 )
+
+internal enum class ReleaseCategory(val label: String) {
+    INFLATION("Inflation"), JOBS("Jobs"), GROWTH("Growth"),
+}
+
+internal enum class ReleaseUnit(val id: String, val category: ReleaseCategory, val context: String, val suffix: String) {
+    MONTHLY_PERCENT("percent_mom_sa", ReleaseCategory.INFLATION, "Month over month, seasonally adjusted", "%"),
+    MONTHLY_JOBS("thousands_jobs_mom_sa", ReleaseCategory.JOBS, "Monthly change, seasonally adjusted", "k jobs"),
+    PERCENT_LEVEL("percent_level_sa", ReleaseCategory.JOBS, "Rate, seasonally adjusted", "%"),
+    ANNUALIZED_QUARTERLY("percent_qoq_annualized_sa", ReleaseCategory.GROWTH, "Quarter over quarter, annualized and seasonally adjusted", "%"),
+}
 
 internal data class InflationRelease(
     val series: String,
     val measure: String,
+    val unit: ReleaseUnit,
     val releaseDate: LocalDate?,
     val firstPrint: Double?,
     val firstPrintCheck: String?,
@@ -42,13 +55,15 @@ internal fun parseInflationReleases(bytes: ByteArray, isSnapshot: Boolean): Infl
     val releases = (0 until rows.length()).map { index ->
         val row = rows.getJSONObject(index)
         val month = row.releaseDate("observation_period") ?: throw JSONException("Missing observation period")
-        if (row.opt("units") != "percent_mom_sa") throw JSONException("Unsupported inflation units")
+        val unit = ReleaseUnit.entries.find { it.id == row.opt("units") }
+            ?: throw JSONException("Unsupported release tracker units")
         val firstPrint = row.availableNumber("first_print", "first_print_status")
         val revision = row.availableNumber("latest_revision", "latest_revision_status")
         val estimate = row.availableNumber("econvitals_estimate", "econvitals_estimate_status")
         YearMonth.from(month) to InflationRelease(
             series = row.nonBlank("series"),
             measure = row.nonBlank("measure"),
+            unit = unit,
             releaseDate = row.releaseDate("release_date"),
             firstPrint = firstPrint,
             firstPrintCheck = row.opt("first_print_check") as? String,
@@ -65,7 +80,20 @@ internal fun parseInflationReleases(bytes: ByteArray, isSnapshot: Boolean): Infl
     if (releases.distinctBy { (month, row) -> month to row.series }.size != releases.size) {
         throw JSONException("Duplicate inflation releases")
     }
-    return InflationReleases(asOf, isSnapshot, releases.groupBy({ it.first }, { it.second }))
+    val coverage = root.optJSONArray("series_coverage")
+    val unavailable = (0 until (coverage?.length() ?: 0)).mapNotNull { index ->
+        val item = coverage?.optJSONObject(index) ?: return@mapNotNull null
+        if (item.opt("status") != "unavailable") return@mapNotNull null
+        val category = when (item.opt("series")) {
+            "CPI", "PCE", "CPI_HEADLINE", "PCE_HEADLINE" -> ReleaseCategory.INFLATION
+            "PAYEMS", "UNRATE" -> ReleaseCategory.JOBS
+            "GDPC1" -> ReleaseCategory.GROWTH
+            else -> return@mapNotNull null
+        }
+        val label = (item.opt("measure") as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        category to label
+    }.groupBy({ it.first }, { it.second })
+    return InflationReleases(asOf, isSnapshot, releases.groupBy({ it.first }, { it.second }), unavailable)
 }
 
 private fun JSONObject.readNumber(key: String): Double? = if (has(key)) optionalNumber(key) else null

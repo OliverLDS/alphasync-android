@@ -143,6 +143,24 @@ class ResearchRepositoryTest {
     }
 
     @Test
+    fun briefParsesSnapshotGroupsAndKeepsOrdinaryPanels() {
+        val repository = repository { path ->
+            val bytes = readFixture(path)
+            if (path == pilot.brief) groupedResearchBriefFixture(bytes) else bytes
+        }
+        val brief = checkNotNull(repository.loadBrief(pilot, false))
+        val group = checkNotNull(brief.panels.first().snapshot)
+        assertEquals("2026-11-01", group.start)
+        assertEquals("2026-12-01", group.end)
+        assertEquals("\$bn", group.unit)
+        assertEquals(listOf("Assets", "Liabilities and absorption factors"), group.sections.map { it.title })
+        assertEquals(6.68, group.sections.first().rows.single().value)
+        assertEquals(-1.35, group.sections.last().rows.single().value)
+        assertNull(brief.panels.last().snapshot)
+        assertEquals("Example core inflation", brief.panels.last().rows.single().label)
+    }
+
+    @Test
     fun briefPreservesObservationsAndNullsWithoutReadingTheChart() {
         val repository = repository(::readFixture)
         val library = repository.load()
@@ -318,4 +336,22 @@ class ResearchRepositoryTest {
     private fun readFixture(path: String): ByteArray = readBundledAsset(path) { name ->
         checkNotNull(javaClass.getResourceAsStream("/$name"))
     }
+}
+
+internal fun groupedResearchBriefFixture(bytes: ByteArray): ByteArray {
+    val root = JSONObject(bytes.decodeToString())
+    val legacy = root.getJSONArray("panels").getJSONObject(0)
+    fun group(title: String, label: String, value: Double) = JSONObject().put("title", title).put("rows",
+        JSONArray().put(JSONObject()
+            .put("label", label).put("source", "Example")
+            .put("unit", "USD billions").put("change_unit", "USD billions")
+            .put("latest", JSONObject().put("date", "2026-12-01").put("value", value))
+            .put("previous", JSONObject.NULL).put("change", JSONObject.NULL)),
+    )
+    val snapshot = JSONObject().put("title", "Change since the anchor").put("layout", "snapshot")
+        .put("anchor_date", "2026-11-01").put("observation_date", "2026-12-01")
+        .put("groups", JSONArray()
+            .put(group("Assets", "Total assets", 6.68))
+            .put(group("Liabilities and absorption factors", "Other liabilities", -1.35)))
+    return root.put("panels", JSONArray().put(snapshot).put(legacy)).toString().encodeToByteArray()
 }

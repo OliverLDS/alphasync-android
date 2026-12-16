@@ -40,51 +40,56 @@ internal fun PublishedSvgViewer(bitmap: Bitmap, title: String, description: Stri
     }
     PublishedSvgImage(bitmap, description)
     if (expanded) {
-        Dialog(
-            onDismissRequest = { expanded = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                var zoom by remember { mutableStateOf(1f) }
-                var pan by remember { mutableStateOf(Offset.Zero) }
-                Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        FullscreenButton(expanded = true) { expanded = false }
-                    }
-                    Box(
-                        Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(bitmap) {
-                            detectTransformGestures { _, drag, scale, _ ->
-                                zoom = (zoom * scale).coerceIn(1f, 5f)
-                                val xLimit = size.width * (zoom - 1f) / 2
-                                val yLimit = size.height * (zoom - 1f) / 2
-                                pan = Offset(
-                                    (pan.x + drag.x).coerceIn(-xLimit, xLimit),
-                                    (pan.y + drag.y).coerceIn(-yLimit, yLimit),
-                                )
-                            }
+        PublishedSvgDialog(bitmap, title, description) { expanded = false }
+    }
+}
+
+@Composable
+internal fun PublishedSvgDialog(bitmap: Bitmap, title: String, description: String, onClose: () -> Unit) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize()) {
+            var zoom by remember { mutableStateOf(1f) }
+            var pan by remember { mutableStateOf(Offset.Zero) }
+            Column(Modifier.safeDrawingPadding().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    FullscreenButton(expanded = true, onClick = onClose)
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(bitmap) {
+                        detectTransformGestures { _, drag, scale, _ ->
+                            zoom = (zoom * scale).coerceIn(1f, 5f)
+                            val xLimit = size.width * (zoom - 1f) / 2
+                            val yLimit = size.height * (zoom - 1f) / 2
+                            pan = Offset(
+                                (pan.x + drag.x).coerceIn(-xLimit, xLimit),
+                                (pan.y + drag.y).coerceIn(-yLimit, yLimit),
+                            )
+                        }
+                    },
+                ) {
+                    Image(
+                        bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+                        contentDescription = description,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = pan.x
+                            translationY = pan.y
                         },
-                    ) {
-                        Image(
-                            bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                            contentDescription = description,
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                                translationX = pan.x
-                                translationY = pan.y
-                            },
-                        )
-                    }
-                    TextButton(
-                        enabled = zoom > 1f,
-                        onClick = {
-                            zoom = 1f
-                            pan = Offset.Zero
-                        },
-                    ) {
-                        Text("Reset zoom")
-                    }
+                    )
+                }
+                TextButton(
+                    enabled = zoom > 1f,
+                    onClick = {
+                        zoom = 1f
+                        pan = Offset.Zero
+                    },
+                ) {
+                    Text("Reset zoom")
                 }
             }
         }
