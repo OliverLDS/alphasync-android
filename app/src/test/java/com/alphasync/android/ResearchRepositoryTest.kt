@@ -144,20 +144,22 @@ class ResearchRepositoryTest {
 
     @Test
     fun briefParsesSnapshotGroupsAndKeepsOrdinaryPanels() {
-        val repository = repository { path ->
-            val bytes = readFixture(path)
-            if (path == pilot.brief) groupedResearchBriefFixture(bytes) else bytes
+        val plot = legacy.copy(
+            dataAsOf = "2026-12-09",
+            brief = "/generated/investlabr/releases/research-fixture/brief-tables/v1/fred-balance-sheet-mirror-board.json",
+        )
+        val repository = repository {
+            checkNotNull(javaClass.getResourceAsStream("/research/grouped-balance-brief.json")).use { it.readBytes() }
         }
-        val brief = checkNotNull(repository.loadBrief(pilot, false))
+        val brief = checkNotNull(repository.loadBrief(plot, false))
         val group = checkNotNull(brief.panels.first().snapshot)
-        assertEquals("2026-11-01", group.start)
-        assertEquals("2026-12-01", group.end)
+        assertEquals("2026-06-17", group.start)
+        assertEquals("2026-12-09", group.end)
         assertEquals("\$bn", group.unit)
         assertEquals(listOf("Assets", "Liabilities and absorption factors"), group.sections.map { it.title })
-        assertEquals(6.68, group.sections.first().rows.single().value)
-        assertEquals(-1.35, group.sections.last().rows.single().value)
-        assertNull(brief.panels.last().snapshot)
-        assertEquals("Example core inflation", brief.panels.last().rows.single().label)
+        assertEquals(9, group.sections.sumOf { it.rows.size })
+        assertEquals(6.683, group.sections.first().rows.first().value!!, 0.00001)
+        assertEquals(2, brief.panels.drop(1).count { it.snapshot == null })
     }
 
     @Test

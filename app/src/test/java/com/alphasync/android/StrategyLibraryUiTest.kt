@@ -325,7 +325,7 @@ class StrategyLibraryUiTest {
         val chartBounds = fullChart.getUnclippedBoundsInRoot()
         assertEquals(webBounds.top, chartBounds.top)
         assertTrue(webBounds.right <= chartBounds.left)
-        assertTrue(webBounds.width >= 48.dp && chartBounds.width >= 48.dp)
+        assertTrue(webBounds.right - webBounds.left >= 48.dp && chartBounds.right - chartBounds.left >= 48.dp)
         val panel = compose.onNodeWithText("Inflation history example")
         panel.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
         assertTrue(panel.getUnclippedBoundsInRoot().top < compose.onNodeWithText("Example core inflation").getUnclippedBoundsInRoot().top)
@@ -727,6 +727,7 @@ class StrategyLibraryUiTest {
         }
         val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
         compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        awaitText("Inflation and Labor Dashboard")
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
         awaitText("Panel charts")
         val list = compose.onNode(hasScrollAction())

@@ -1,0 +1,286 @@
+{
+  "schema_version": "1.0",
+  "plot_id": "fred-balance-sheet-mirror-board",
+  "data_as_of": "2026-12-09",
+  "panels": [
+    {
+      "title": "Cumulative balance-sheet changes",
+      "layout": "snapshot",
+      "anchor_date": "2026-06-17",
+      "observation_date": "2026-12-09",
+      "groups": [
+        {
+          "title": "Assets",
+          "rows": [
+            {
+              "label": "Total assets",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WALCL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 6.6829999999997725
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "Treasuries",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WSHOTSL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 114.96700000000004
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "MBS",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WSHOMCB",
+              "latest": {
+                "date": "2026-12-09",
+                "value": -95.207999999999956
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "Repos",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WORAL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 0.01
+              },
+              "previous": null,
+              "change": null
+            }
+          ]
+        },
+        {
+          "title": "Liabilities and absorption factors",
+          "rows": [
+            {
+              "label": "Currency in circulation",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WCICL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 50.085000000000157
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "ON RRP / RRPs",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WLRRAL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": -5.7480000000000313
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "Treasury General Account",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WDTGAL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": -133.47699999999995
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "Other liabilities & capital",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WOLCL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 9.9209999999999852
+              },
+              "previous": null,
+              "change": null
+            },
+            {
+              "label": "Reserve balances",
+              "unit": "USD billions",
+              "change_unit": "USD billions",
+              "source": "WRBWFRBL",
+              "latest": {
+                "date": "2026-12-09",
+                "value": 106.55500000000018
+              },
+              "previous": null,
+              "change": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Assets: component stock levels",
+      "rows": [
+        {
+          "label": "Total assets",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WALCL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 6.7431070000000002
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 6.7377729999999998
+          },
+          "change": 0.005334000000000394,
+          "relative_change_pct": 0.079165623418901085
+        },
+        {
+          "label": "Treasuries",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WSHOTSL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 4.6022860000000003
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 4.59687
+          },
+          "change": 0.0054160000000003095,
+          "relative_change_pct": 0.11781929878374436
+        },
+        {
+          "label": "MBS",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WSHOMCB",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 1.8695900000000001
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 1.8695900000000001
+          },
+          "change": 0,
+          "relative_change_pct": 0
+        },
+        {
+          "label": "Repos",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WORAL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 1.2e-05
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 0.002604
+          },
+          "change": -0.0025920000000000001,
+          "relative_change_pct": -99.539170506912441
+        }
+      ]
+    },
+    {
+      "title": "Liabilities and absorption factors: component stock levels",
+      "rows": [
+        {
+          "label": "Currency in circulation",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WCICL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 2.5209160000000002
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 2.5188899999999999
+          },
+          "change": 0.0020260000000003053,
+          "relative_change_pct": 0.080432253889622232
+        },
+        {
+          "label": "ON RRP / RRPs",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WLRRAL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 0.32987699999999998
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 0.33413900000000002
+          },
+          "change": -0.0042620000000000435,
+          "relative_change_pct": -1.275517075229184
+        },
+        {
+          "label": "Treasury General Account",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WDTGAL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 0.82302500000000001
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 0.94466499999999998
+          },
+          "change": -0.12163999999999997,
+          "relative_change_pct": -12.876522365071214
+        },
+        {
+          "label": "Other liabilities & capital",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WOLCL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": -0.171267
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": -0.17421700000000001
+          },
+          "change": 0.0029500000000000082
+        },
+        {
+          "label": "Reserve balances",
+          "unit": "USD trillions",
+          "change_unit": "USD trillions",
+          "source": "WRBWFRBL",
+          "latest": {
+            "date": "2026-12-09",
+            "value": 3.04291
+          },
+          "previous": {
+            "date": "2026-12-02",
+            "value": 2.9112330000000002
+          },
+          "change": 0.13167699999999982,
+          "relative_change_pct": 4.52306634336722
+        }
+      ]
+    }
+  ]
+}
