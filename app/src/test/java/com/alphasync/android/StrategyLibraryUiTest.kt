@@ -729,7 +729,7 @@ class StrategyLibraryUiTest {
         compose.setContent { MaterialTheme { ResearchScreen(repository) } }
         awaitText("Inflation and Labor Dashboard")
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
-        awaitText("Panel charts")
+        awaitText("Change since the anchor")
         val list = compose.onNode(hasScrollAction())
         list.performScrollToNode(hasText("Change since the anchor"))
         compose.onNodeWithText("2026-11-01 – 2026-12-01 · \$bn").assertExists()
