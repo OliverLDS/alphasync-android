@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -34,6 +35,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -141,6 +144,13 @@ class StrategyLibraryUiTest {
         compose.waitUntil(timeoutMillis = 15_000) { fetchedFullChart() }
         compose.onNodeWithContentDescription("Exit fullscreen").assertHasClickAction().performClick()
         compose.onNodeWithText("Zoom in").assertDoesNotExist()
+        val trades = compose.onNodeWithContentDescription("Simulated trades").assertHasClickAction()
+        val tradeBounds = trades.getUnclippedBoundsInRoot()
+        assertTrue(tradeBounds.right - tradeBounds.left >= 48.dp && tradeBounds.bottom - tradeBounds.top >= 48.dp)
+        compose.onNodeWithText("Simulated trades").assertDoesNotExist()
+        trades.performClick()
+        compose.onNode(hasText("Simulated trades") and heading).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
         compose.onNodeWithContentDescription("Bookmark").assertIsOff().performClick()
         compose.runOnIdle {
             assertEquals(
@@ -282,11 +292,13 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("ChatGPT Risk Aware").performClick()
         awaitText("Equity multiple")
         assertFalse(reads.any { it.endsWith("/fills.json") })
-        val trades = compose.onNodeWithText("Simulated trades").assertHasClickAction()
+        val trades = compose.onNodeWithContentDescription("Simulated trades").assertHasClickAction()
         val bounds = trades.getUnclippedBoundsInRoot()
-        assertTrue(bounds.bottom - bounds.top >= 48.dp)
+        assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
+        compose.onNodeWithText("Simulated trades").assertDoesNotExist()
         trades.performClick()
         awaitText("Rebalance · RB1")
+        compose.onNode(hasText("Simulated trades") and heading).assertIsDisplayed()
         compose.onNodeWithText("SPY").assertIsDisplayed()
         compose.onNodeWithText("OTHER").assertDoesNotExist()
         assertEquals(1, reads.count { it.endsWith("/fills.json") })
@@ -559,7 +571,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("‹  Strategy").assertIsDisplayed()
         compose.onNode(hasText("Ask") and hasClickAction()).performClick()
         compose.onNodeWithText("Ask AlphaSync · Under construction").assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText("Question")).assertIsDisplayed()
         val strategyTab = compose.onNode(hasText("Strategy") and hasClickAction())
         strategyTab.performClick()
         awaitText("‹  Strategy")
@@ -570,6 +582,47 @@ class StrategyLibraryUiTest {
         strategyTab.performClick()
         sort.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sharpe (highest first)"))
         compose.onNode(hasSetTextAction() and hasText("4H")).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h520dp")
+    fun askComposerHandlesBlankButtonAndKeyboardSubmissionInACompactLayout() {
+        val bundled = AssetSource(::readFixture)
+        val library = StrategyLibraryRepository(bundled, bundled, fixtureOnly = true)
+        val research = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.5f)) {
+                MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) }
+            }
+        }
+        val ask = compose.onNode(hasText("Ask") and hasClickAction())
+        ask.performClick()
+        val field = compose.onNode(hasSetTextAction() and hasText("Question"))
+        val send = compose.onNodeWithText("Send")
+        val responseText = "Ask AlphaSync is under construction. In the meantime, explore Strategy, AI Arena, and Research."
+        val response = compose.onNodeWithText(responseText)
+        send.performScrollTo().assertIsNotEnabled()
+        field.performTextInput("   ")
+        send.assertIsNotEnabled()
+        field.performImeAction()
+        response.assertDoesNotExist()
+        field.performTextClearance()
+        field.performTextInput("First private question")
+        send.performScrollTo().performClick()
+        response.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("First private question", substring = true).assertDoesNotExist()
+        send.assertIsNotEnabled()
+        field.performScrollTo().performTextInput("Second private question")
+        field.performImeAction()
+        response.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Second private question", substring = true).assertDoesNotExist()
+        field.performScrollTo().performTextInput("Unsent draft")
+        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
+        ask.performClick()
+        send.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Unsent draft", substring = true).assertDoesNotExist()
+        response.assertDoesNotExist()
     }
 
     @Test
