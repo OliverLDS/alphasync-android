@@ -461,9 +461,12 @@ class StrategyLibraryUiTest {
         val position = dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top
         dashboard.performClick()
         awaitText("‹  Saved")
-        compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
-        compose.onNodeWithContentDescription("Saved").performClick()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         assertEquals(position, dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+        compose.onNodeWithText("Close Saved").performClick()
+        compose.onNodeWithContentDescription("Saved").performClick()
+        awaitText("Inflation and Labor Dashboard")
+        dashboard.assertIsDisplayed()
         compose.onNodeWithText("Close Saved").performClick()
         compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
     }
