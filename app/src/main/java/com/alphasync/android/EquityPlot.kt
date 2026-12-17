@@ -68,11 +68,17 @@ internal fun EquityPlot(
     series: EquitySeries,
     title: String,
     loadFull: (suspend () -> EquitySeries?)? = null,
+    actions: (@Composable () -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PlotLegend(series) }
+        if (actions != null) PlotLegend(series)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+        ) {
+            if (actions == null) Box(Modifier.weight(1f)) { PlotLegend(series) } else actions()
             FullscreenButton(expanded = false) { expanded = true }
         }
         PlotWithAxes(series, ChartWindow(), Modifier.fillMaxWidth().height(205.dp))

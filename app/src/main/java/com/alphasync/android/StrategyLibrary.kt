@@ -36,6 +36,7 @@ data class StrategyEntry(
     val chartDataAsOf: String? = null,
     val strategySummary: String? = null,
     val instrumentDefinition: InstrumentDefinition? = null,
+    val transactionHistoryPath: String? = null,
 ) {
     internal val signalLabel: String?
         get() = signal?.trim()?.takeUnless { it.isBlank() || it.equals("na", ignoreCase = true) }
@@ -216,6 +217,16 @@ internal fun parseLibrary(
             row.stringOrNull("equity_curve_overview")
                 ?.takeIf { Regex(stem + HASHED_JSON_SUFFIX).matches(it) }
         } else null
+        val historyPath = if (rank != null && row.opt("transaction_history_status") == "available") {
+            val folder = when (tab) {
+                LibraryTab.DAILY -> libraryPath.removeSuffix(".json")
+                LibraryTab.FOUR_HOUR -> FOUR_HOUR_ROOT
+            }
+            val prefix = "$folder/transaction-history/"
+            row.stringOrNull("transaction_history")?.takeIf {
+                it.startsWith(prefix) && Regex("[a-z0-9-]+\\.json").matches(it.removePrefix(prefix))
+            }
+        } else null
         StrategyEntry(
             id = id,
             name = row.stringOrNull("display_name") ?: definition?.stringOrNull("display_name") ?: strategyId,
@@ -230,6 +241,7 @@ internal fun parseLibrary(
             chartDataAsOf = row.stringOrNull("chart_data_as_of")?.let {
                 runCatching { LocalDate.parse(it).toString() }.getOrNull()
             },
+            transactionHistoryPath = historyPath,
             strategySummary = benchmarkNote ?: definition?.stringOrNull("summary"),
             instrumentDefinition = instrument?.let {
                 InstrumentDefinition(

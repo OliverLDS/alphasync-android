@@ -140,6 +140,12 @@ internal fun ArenaDetail(
         if (!snapshot.isSnapshot) saved.markSeen(bookmarkId, mark)
     }
     var about by rememberSaveable(competitor.id) { mutableStateOf(false) }
+    var showTrades by rememberSaveable(competitor.id) { mutableStateOf(false) }
+    val openTrades = { showTrades = true }
+    if (showTrades) {
+        val history = snapshot.tradeFillsPath?.let { { repository.loadTradeHistory(snapshot, competitor) } }
+        SimulatedTradesDialog(history) { showTrades = false }
+    }
     Column(Modifier.fillMaxSize()) {
         DetailActions(backLabel, "About Arena competitor", saved.contains(bookmarkId), back, { about = true }) {
             saved.toggle(bookmarkId, mark)
@@ -191,8 +197,9 @@ internal fun ArenaDetail(
                 val path = competitor.chartPath
                 if (path == null) {
                     Text("No equity curve is published for this competitor")
+                    SimulatedTradesAction(openTrades)
                 } else {
-                    ArenaChart(path, competitor, snapshot.isSnapshot, repository, chartBegan)
+                    ArenaChart(path, competitor, snapshot.isSnapshot, repository, chartBegan, openTrades)
                 }
             }
             item {
@@ -216,6 +223,7 @@ private fun ArenaChart(
     isSnapshot: Boolean,
     repository: ArenaRepository,
     began: Long?,
+    openTrades: () -> Unit,
 ) {
     val frame = firstChartFrame(began, repository::reportChartFrame)
     var attempt by remember(path) { mutableIntStateOf(0) }
@@ -242,13 +250,18 @@ private fun ArenaChart(
         }
         loaded
     }
+    if (state !is LoadState.Ready) SimulatedTradesAction(openTrades)
     when (state) {
         LoadState.Loading -> LoadingIndicator("Loading Arena equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
         is LoadState.Ready -> Column(frame) {
             when (val chart = state.value) {
-                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name)
-                is ChartContent.Svg -> PublishedSvgViewer(chart.bitmap, competitor.name, "${competitor.name} equity curve")
+                is ChartContent.Points -> EquityPlot(chart.initial.series, competitor.name) {
+                    SimulatedTradesAction(openTrades)
+                }
+                is ChartContent.Svg -> PublishedSvgViewer(chart.bitmap, competitor.name, "${competitor.name} equity curve") {
+                    SimulatedTradesAction(openTrades)
+                }
             }
         }
     }

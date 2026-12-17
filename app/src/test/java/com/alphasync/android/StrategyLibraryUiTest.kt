@@ -258,6 +258,41 @@ class StrategyLibraryUiTest {
     }
 
     @Test
+    fun arenaTradesLoadOnlyOnTapAndKeepTheSelectedCompetitor() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path ->
+            reads.add(path)
+            when {
+                path == ARENA_FIXTURE_PATH -> JSONObject(readFixture(path).decodeToString()).also { registry ->
+                    registry.put("trade_fills", "/generated/tradesimr/releases/${registry.getString("release_id")}/fills.json")
+                }.toString().encodeToByteArray()
+                path.endsWith("/fills.json") -> {
+                    val competitor = parseArena(readFixture(ARENA_FIXTURE_PATH).decodeToString())
+                        .aiCompetitors.first { it.name == "ChatGPT Risk Aware" }.id
+                    """[
+                      {"competitor_id":"$competitor","timestamp":"2026-12-01","symbol":"SPY","rebalance_id":"RB1"},
+                      {"competitor_id":"unrelated","timestamp":"2026-12-01","symbol":"OTHER"}
+                    ]""".encodeToByteArray()
+                }
+                else -> readFixture(path)
+            }
+        }
+        compose.setContent { MaterialTheme { ArenaScreen(ArenaRepository(bundled)) } }
+        awaitText("ChatGPT Risk Aware")
+        compose.onNodeWithText("ChatGPT Risk Aware").performClick()
+        awaitText("Equity multiple")
+        assertFalse(reads.any { it.endsWith("/fills.json") })
+        val trades = compose.onNodeWithText("Simulated trades").assertHasClickAction()
+        val bounds = trades.getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= 48.dp)
+        trades.performClick()
+        awaitText("Rebalance · RB1")
+        compose.onNodeWithText("SPY").assertIsDisplayed()
+        compose.onNodeWithText("OTHER").assertDoesNotExist()
+        assertEquals(1, reads.count { it.endsWith("/fills.json") })
+    }
+
+    @Test
     fun arenaFallsBackToPublishedSvgWhenThePointFileCannotBeRead() {
         val repository = ArenaRepository(AssetSource { path ->
             if ("/curve-points/" in path) throw IOException("Point file unavailable")
@@ -285,7 +320,7 @@ class StrategyLibraryUiTest {
         }
 
         compose.onNode(hasText("Strategy") and hasClickAction()).assertIsSelected()
-        for (label in listOf("Strategy", "AI Arena", "Research", "Saved")) {
+        for (label in listOf("Strategy", "AI Arena", "Research", "Ask")) {
             compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed()
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNode(hasText(label) and !heading, useUnmergedTree = true)
@@ -379,7 +414,7 @@ class StrategyLibraryUiTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Saved"),
         )
         compose.onNodeWithText("‹ Research Library").performClick()
-        compose.onNodeWithText("Saved").performClick()
+        compose.onNodeWithContentDescription("Saved").performClick()
         compose.onNodeWithText(pilot).assertIsDisplayed()
         compose.onNodeWithText(other).assertDoesNotExist()
 
@@ -405,7 +440,7 @@ class StrategyLibraryUiTest {
         seeded.toggle(researchBookmarkId(research.load().entries.first().id), SavedMark("2026-10-01"))
         compose.setContent { MaterialTheme { AlphaSyncApp(library, arena, research, SavedItems(preferences)) } }
 
-        compose.onNodeWithText("Saved").performClick()
+        compose.onNodeWithContentDescription("Saved").performClick()
         compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
         compose.onNode(hasText("Daily") and heading).assertExists()
         compose.onNode(hasText("4H") and heading).assertExists()
@@ -427,13 +462,10 @@ class StrategyLibraryUiTest {
         dashboard.performClick()
         awaitText("‹  Saved")
         compose.onNode(hasText("Strategy") and hasClickAction()).performClick()
-        val savedTab = compose.onNode(hasText("Saved") and hasClickAction())
-        savedTab.performClick()
-        awaitText("‹  Saved")
-        savedTab.performClick()
+        compose.onNodeWithContentDescription("Saved").performClick()
         assertEquals(position, dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top)
-        savedTab.performClick()
-        assertEquals(position, dashboard.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+        compose.onNodeWithText("Close Saved").performClick()
+        compose.onNode(hasText("Strategy") and heading).assertIsDisplayed()
     }
 
     @Test
@@ -522,7 +554,9 @@ class StrategyLibraryUiTest {
         assertTrue(eth.getUnclippedBoundsInRoot().top < sol.getUnclippedBoundsInRoot().top)
         eth.performClick()
         compose.onNodeWithText("‹  Strategy").assertIsDisplayed()
-        compose.onNode(hasText("Saved") and hasClickAction()).performClick()
+        compose.onNode(hasText("Ask") and hasClickAction()).performClick()
+        compose.onNodeWithText("Ask AlphaSync · Under construction").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
         val strategyTab = compose.onNode(hasText("Strategy") and hasClickAction())
         strategyTab.performClick()
         awaitText("‹  Strategy")

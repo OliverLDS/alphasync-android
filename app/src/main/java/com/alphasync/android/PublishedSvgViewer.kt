@@ -32,10 +32,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 @Composable
-internal fun PublishedSvgViewer(bitmap: Bitmap, title: String, description: String) {
+internal fun PublishedSvgViewer(
+    bitmap: Bitmap,
+    title: String,
+    description: String,
+    actions: @Composable () -> Unit = {},
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Published SVG chart", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        actions()
         FullscreenButton(expanded = false) { expanded = true }
     }
     PublishedSvgImage(bitmap, description)

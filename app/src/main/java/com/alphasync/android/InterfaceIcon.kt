@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
-internal enum class InterfaceGlyph { Search, Chart, ExternalLink, Info, Bookmark, Refresh, Sort }
+internal enum class InterfaceGlyph { Search, Chart, ExternalLink, Info, Bookmark, Refresh, Sort, Trades, Ask }
 
 @Composable
 internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
@@ -22,6 +22,32 @@ internal fun InterfaceIcon(glyph: InterfaceGlyph, filled: Boolean = false) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             val stroke = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             when (glyph) {
+                InterfaceGlyph.Trades -> {
+                    drawPath(Path().apply {
+                        moveTo(4f, 5f)
+                        lineTo(17f, 5f)
+                        moveTo(4f, 10f)
+                        lineTo(12f, 10f)
+                        moveTo(4f, 15f)
+                        lineTo(9f, 15f)
+                    }, color, style = stroke)
+                    drawCircle(color, 5f, Offset(17f, 16f), style = stroke)
+                    drawPath(Path().apply {
+                        moveTo(17f, 13f)
+                        lineTo(17f, 16f)
+                        lineTo(19f, 17f)
+                    }, color, style = stroke)
+                }
+                InterfaceGlyph.Ask -> drawPath(Path().apply {
+                    moveTo(4f, 5f)
+                    lineTo(20f, 5f)
+                    lineTo(20f, 16f)
+                    lineTo(10f, 16f)
+                    lineTo(5f, 20f)
+                    lineTo(5f, 16f)
+                    lineTo(4f, 16f)
+                    close()
+                }, color, style = stroke)
                 InterfaceGlyph.Search -> {
                     drawCircle(color, 6f, Offset(10.5f, 10.5f), style = stroke)
                     drawLine(color, Offset(15f, 15f), Offset(20f, 20f), 1.8f, StrokeCap.Round)

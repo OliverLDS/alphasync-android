@@ -3,12 +3,19 @@ package com.alphasync.android
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.NavigationBar
@@ -29,6 +36,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -36,7 +45,7 @@ private enum class Destination(val label: String) {
     LIBRARY("Strategy"),
     ARENA("AI Arena"),
     RESEARCH("Research"),
-    SAVED("Saved"),
+    ASK("Ask"),
 }
 
 @Composable
@@ -51,33 +60,55 @@ internal fun AlphaSyncApp(
     val selectedArena = rememberSaveable { mutableStateOf<String?>(null) }
     val selectedResearch = rememberSaveable { mutableStateOf<String?>(null) }
     val selectedSaved = rememberSaveable { mutableStateOf<String?>(null) }
-    val destination = Destination.valueOf(destinationName)
+    var showingSaved by rememberSaveable { mutableStateOf(destinationName == "SAVED") }
+    val destination = Destination.entries.find { it.name == destinationName } ?: Destination.LIBRARY
     val state = rememberSaveableStateHolder()
-    BackHandler(destination != Destination.LIBRARY) { destinationName = Destination.LIBRARY.name }
+    BackHandler(showingSaved || destination != Destination.LIBRARY) {
+        if (showingSaved) showingSaved = false else destinationName = Destination.LIBRARY.name
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                if (showingSaved) {
+                    TextButton(onClick = { showingSaved = false }) { Text("Close Saved") }
+                } else {
+                    IconButton(
+                        onClick = {
+                            selectedSaved.value = null
+                            showingSaved = true
+                        },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = "Saved" },
+                    ) { InterfaceIcon(InterfaceGlyph.Bookmark, filled = true) }
+                }
+            }
+        },
         bottomBar = {
             NavigationBar {
                 for (screen in Destination.entries) {
                     val weight = when (screen) {
                         Destination.RESEARCH -> 1.17f
                         Destination.LIBRARY, Destination.ARENA -> 1.05f
-                        Destination.SAVED -> 0.73f
+                        Destination.ASK -> 0.73f
                     }
                     Row(Modifier.weight(weight)) {
                         NavigationBarItem(
-                            selected = screen == destination,
+                            selected = !showingSaved && screen == destination,
                             onClick = {
-                                if (screen == destination) {
+                                if (!showingSaved && screen == destination) {
                                     val selection = when (screen) {
                                         Destination.LIBRARY -> selectedStrategy
                                         Destination.ARENA -> selectedArena
                                         Destination.RESEARCH -> selectedResearch
-                                        Destination.SAVED -> selectedSaved
+                                        Destination.ASK -> null
                                     }
-                                    selection.value = null
+                                    selection?.value = null
                                 } else {
+                                    showingSaved = false
                                     destinationName = screen.name
                                 }
                             },
@@ -98,12 +129,16 @@ internal fun AlphaSyncApp(
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
-            state.SaveableStateProvider(destinationName) {
-                when (destination) {
-                    Destination.LIBRARY -> StrategyLibraryApp(library, saved, selectedStrategy)
-                    Destination.ARENA -> ArenaScreen(arena, saved, selectedArena)
-                    Destination.RESEARCH -> ResearchScreen(research, saved, selectedResearch)
-                    Destination.SAVED -> SavedScreen(library, arena, research, saved, selectedSaved)
+            state.SaveableStateProvider(if (showingSaved) "SAVED" else destination.name) {
+                if (showingSaved) {
+                    SavedScreen(library, arena, research, saved, selectedSaved)
+                } else {
+                    when (destination) {
+                        Destination.LIBRARY -> StrategyLibraryApp(library, saved, selectedStrategy)
+                        Destination.ARENA -> ArenaScreen(arena, saved, selectedArena)
+                        Destination.RESEARCH -> ResearchScreen(research, saved, selectedResearch)
+                        Destination.ASK -> AskScreen()
+                    }
                 }
             }
         }
@@ -146,8 +181,8 @@ private fun DestinationIcon(destination: Destination) {
             InterfaceIcon(InterfaceGlyph.Chart)
             return
         }
-        Destination.SAVED -> {
-            InterfaceIcon(InterfaceGlyph.Bookmark, filled = true)
+        Destination.ASK -> {
+            InterfaceIcon(InterfaceGlyph.Ask)
             return
         }
     }
@@ -155,5 +190,13 @@ private fun DestinationIcon(destination: Destination) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             drawPath(shape, color, style = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
+    }
+}
+
+@Composable
+private fun AskScreen() {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Ask AlphaSync · Under construction", style = MaterialTheme.typography.headlineSmall)
+        Text("Ask AlphaSync will answer questions using AlphaSync data and research.", style = MaterialTheme.typography.bodyMedium)
     }
 }

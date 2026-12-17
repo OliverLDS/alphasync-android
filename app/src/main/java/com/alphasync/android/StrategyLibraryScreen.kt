@@ -387,6 +387,14 @@ internal fun StrategyDetail(
         saved.toggle(bookmarkId, mark)
     }
     if (about) StrategyAboutSheet(entry) { about = false }
+    var showTrades by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val openTrades = { showTrades = true }
+    if (showTrades) {
+        val history = entry.transactionHistoryPath?.let { path ->
+            { parseStrategyTrades(repository.loadChart(path, library.isSnapshot), entry.id, tab.timeframe) }
+        }
+        SimulatedTradesDialog(history) { showTrades = false }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -414,10 +422,13 @@ internal fun StrategyDetail(
         if (chartPath != null) {
             item {
                 SectionTitle("Equity curve")
-                Chart(chartPath, entry, tab, library.isSnapshot, repository, chartBegan)
+                Chart(chartPath, entry, tab, library.isSnapshot, repository, chartBegan, openTrades)
             }
         } else {
-            item { Text("No equity curve is published for this entry", style = MaterialTheme.typography.bodyMedium) }
+            item {
+                Text("No equity curve is published for this entry", style = MaterialTheme.typography.bodyMedium)
+                SimulatedTradesAction(openTrades)
+            }
         }
         item {
             SectionTitle("Metrics")
@@ -465,6 +476,7 @@ private fun Chart(
     isSnapshot: Boolean,
     repository: StrategyLibraryRepository,
     began: Long?,
+    openTrades: () -> Unit,
 ) {
     val frame = firstChartFrame(began) { repository.reportChartFrame(tab, it) }
     var attempt by remember(path) { mutableIntStateOf(0) }
@@ -496,6 +508,7 @@ private fun Chart(
     if (chartDate != null) {
         Text("Chart · $chartDate", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
     }
+    if (points == null) SimulatedTradesAction(openTrades)
     when (chartState) {
         LoadState.Loading -> LoadingIndicator("Loading equity curve")
         LoadState.Failed -> RetryMessage("Equity curve could not be loaded") { attempt++ }
@@ -505,7 +518,7 @@ private fun Chart(
                     val loadFull: (suspend () -> EquitySeries?)? = if (content.initial.isOverview) {
                         { repository.loadEquitySeries(entry, tab, isSnapshot) }
                     } else null
-                    EquityPlot(content.initial.series, entry.name, loadFull)
+                    EquityPlot(content.initial.series, entry.name, loadFull) { SimulatedTradesAction(openTrades) }
                 }
                 is ChartContent.Svg -> PublishedSvgImage(content.bitmap, "${entry.name} equity curve")
             }

@@ -15,6 +15,7 @@ internal data class ArenaSnapshot(
     val competitors: List<ArenaCompetitor>,
     val isSnapshot: Boolean = true,
     val assets: List<ArenaAsset> = emptyList(),
+    val tradeFillsPath: String? = null,
 ) {
     val aiCompetitors: List<ArenaCompetitor> get() = competitors.filter { it.type == "llm" }
 
@@ -58,7 +59,7 @@ internal fun ArenaSnapshot.holdingsFor(competitor: ArenaCompetitor): List<ArenaH
 
 internal class ArenaRepository(
     private val bundled: AssetSource,
-    published: AssetSource? = null,
+    private val published: AssetSource? = null,
     catalogDirectory: File? = null,
     chartDirectory: File? = null,
     private val timing: (String) -> Unit = {},
@@ -84,6 +85,12 @@ internal class ArenaRepository(
     fun load(): ArenaSnapshot = catalog.refresh(force = true)
 
     fun readChart(path: String): ByteArray = bundled.read(path)
+
+    fun loadTradeHistory(snapshot: ArenaSnapshot, competitor: ArenaCompetitor): SimulatedTradeHistory {
+        val path = checkNotNull(snapshot.tradeFillsPath)
+        val source = if (snapshot.isSnapshot) bundled else checkNotNull(published)
+        return parseArenaTrades(source.read(path), competitor.id, snapshot.seasonId)
+    }
 
     fun reportChartFrame(began: Long) =
         timing("scope=arena tap_to_chart_ms=${(System.nanoTime() - began) / 1_000_000}")
@@ -141,6 +148,7 @@ internal fun parseArena(json: String): ArenaSnapshot {
         dataAsOf = root.getString("data_as_of"),
         competitors = orderedIds.map { entries[it] ?: throw JSONException("Missing Arena competitor") },
         assets = root.arenaAssets(),
+        tradeFillsPath = (root.opt("trade_fills") as? String)?.takeIf { it == "$releaseRoot/fills.json" },
     )
 }
 
