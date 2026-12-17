@@ -834,6 +834,31 @@ class StrategyLibraryUiTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun trackerSeparatesClaimsWeeksAndMonthlyGrowth() {
+        val bundled = AssetSource { path ->
+            if (path == INFLATION_RELEASES_PATH) trackerFixture("tracker-new-series-synthetic.json") else readFixture(path)
+        }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        compose.onNodeWithText(INFLATION_TRACKER_TITLE).performClick()
+        compose.onNodeWithText("Jobs").performClick()
+        awaitText("Week ending Dec 19, 2026")
+        val list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Week ending Dec 12, 2026"))
+        list.performScrollToNode(hasText("206.15 k claims", substring = true))
+        compose.onNodeWithText("Initial claims, 4-week average").assertExists()
+        compose.onNodeWithText("204.25 k claims").assertExists()
+        compose.onNodeWithText("206.15 k claims\nDec 20, 2026").assertExists()
+        list.performScrollToNode(hasText("Average hourly earnings growth"))
+        compose.onNodeWithText("Average hourly earnings growth").assertIsDisplayed()
+        compose.onNodeWithText("Growth").performClick()
+        awaitText("September 2026")
+        compose.onNodeWithText("Real PCE growth").assertIsDisplayed()
+        compose.onNodeWithText("Q3 2026").assertDoesNotExist()
+    }
+
+    @Test
     fun fiveResearchTracesKeepTheirLegendPatternsInFullscreenWithoutReloading() {
         val fixture = AssetSource(::readFixture)
         val plot = ResearchRepository(fixture, fixture, fixtureOnly = true).load().entries.first()

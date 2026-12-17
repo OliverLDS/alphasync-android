@@ -1,16 +1,18 @@
 name: Android local-signing test kit
 
 'on':
+  push:
+    branches: [android-tracker-release-cadences]
   workflow_dispatch:
     inputs:
       first_version_code:
         description: Initial install version code
         type: number
-        default: 47
+        default: 49
       version:
         description: Base version name for this test pair
         type: string
-        default: '0.8.11'
+        default: '0.8.12'
 
 permissions:
   contents: read
@@ -36,8 +38,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Build the installation and update APKs
         env:
-          FIRST_CODE: ${{ inputs.first_version_code || 47 }}
-          RELEASE_VERSION: ${{ inputs.version || '0.8.11' }}
+          FIRST_CODE: ${{ inputs.first_version_code || 49 }}
+          RELEASE_VERSION: ${{ inputs.version || '0.8.12' }}
         run: |
           [[ "$FIRST_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]

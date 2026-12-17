@@ -88,19 +88,20 @@ internal fun InflationReleaseScreen(catalog: PublishedCatalog<InflationReleases>
                     if (unavailable.isNotEmpty()) {
                         item { Text("Unavailable · ${unavailable.joinToString()}", style = MaterialTheme.typography.bodySmall) }
                     }
-                    if (data.byMonth.values.none { entries -> entries.any { it.unit.category == category } }) {
+                    if (data.byPeriod.values.none { entries -> entries.any { it.category == category } }) {
                         item { Text("No releases available") }
                     }
-                    for ((month, releases) in data.byMonth) {
-                        val rows = releases.filter { it.unit.category == category }
+                    for ((period, releases) in data.byPeriod) {
+                        val rows = releases.filter { it.category == category }
                         if (rows.isEmpty()) continue
-                        item(key = month.toString()) {
-                            val period = if (category == ReleaseCategory.GROWTH) {
-                                "Q${(month.monthValue - 1) / 3 + 1} ${month.year}"
-                            } else month.format(monthFormat)
-                            Text(period, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        item(key = period.toString()) {
+                            Text(
+                                period.label(dateFormat, monthFormat),
+                                Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.titleLarge,
+                            )
                         }
-                        items(rows, key = { "$month:${it.series}" }) { release ->
+                        items(rows, key = { "$period:${it.series}" }) { release ->
                             InflationReleaseCard(release, dateFormat)
                         }
                     }
@@ -114,7 +115,7 @@ internal fun InflationReleaseScreen(catalog: PublishedCatalog<InflationReleases>
 private fun InflationReleaseCard(release: InflationRelease, dateFormat: DateTimeFormatter) {
     val format = remember {
         NumberFormat.getNumberInstance().apply {
-            minimumFractionDigits = 2
+            minimumFractionDigits = if (release.unit == ReleaseUnit.WEEKLY_CLAIMS) 0 else 2
             maximumFractionDigits = 4
         }
     }
@@ -137,23 +138,27 @@ private fun InflationReleaseCard(release: InflationRelease, dateFormat: DateTime
     var openFailed by remember(release.officialUrl) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(release.measure, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (release.unit.category != ReleaseCategory.INFLATION) {
+        if (release.category != ReleaseCategory.INFLATION) {
             Text(release.unit.context, style = MaterialTheme.typography.bodySmall)
         }
         release.releaseDate?.let {
             val label = if (release.fromInitialVintage) "Initial vintage date" else "Release date"
             Text("$label · ${it.format(dateFormat)}", style = MaterialTheme.typography.bodySmall)
         }
-        val changeUnit = if (release.unit == ReleaseUnit.MONTHLY_JOBS) "k jobs" else "pp"
+        val changeUnit = if (release.unit.suffix == "%") "pp" else release.unit.suffix
         val difference = release.difference?.let {
             formatResearchBriefValue(format, BigDecimal.valueOf(it), changeUnit, signed = true)
         }
         val values = buildList {
-            val initial = if (release.unit == ReleaseUnit.MONTHLY_JOBS) "Initial change (ALFRED)" else "Initial rate (ALFRED)"
+            val initial = when (release.unit) {
+                ReleaseUnit.MONTHLY_JOBS -> "Initial change (ALFRED)"
+                ReleaseUnit.WEEKLY_CLAIMS -> "Initial reading (ALFRED)"
+                else -> "Initial rate (ALFRED)"
+            }
             add(initial to observation(release.firstPrint))
             if (official != null) add("Official print" to official)
             add("Latest revision" to observation(release.latestRevision, release.latestRevisionDate))
-            if (release.unit.category == ReleaseCategory.INFLATION || release.estimate != null) {
+            if (release.category == ReleaseCategory.INFLATION || release.estimate != null) {
                 add("Econvitals estimate" to observation(release.estimate, release.estimateDate))
             }
             if (difference != null) add("Initial minus estimate" to difference)
