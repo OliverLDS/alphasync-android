@@ -90,7 +90,7 @@ internal fun ResearchScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = INFLATION_RELEASES_PATH) {
-                ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Inflation, jobs and growth") {
+                ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Inflation, jobs, growth & spending") {
                     selectedId = INFLATION_RELEASES_PATH
                 }
             }
