@@ -803,7 +803,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("-45.00 k jobs").assertIsDisplayed()
         list.performScrollToNode(hasText("4.50%"))
         compose.onNodeWithText("4.50%").assertIsDisplayed()
-        compose.onNodeWithText("Growth").performClick().assertIsSelected()
+        compose.onNodeWithText("Growth & Spending").performClick().assertIsSelected()
         awaitText("Q3 2026")
         compose.onNodeWithText("2.10%").assertIsDisplayed()
     }
@@ -852,7 +852,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("206.15 k claims\nDec 20, 2026").assertExists()
         list.performScrollToNode(hasText("Average hourly earnings growth"))
         compose.onNodeWithText("Average hourly earnings growth").assertIsDisplayed()
-        compose.onNodeWithText("Growth").performClick()
+        compose.onNodeWithText("Growth & Spending").performClick()
         awaitText("September 2026")
         compose.onNodeWithText("Real PCE growth").assertIsDisplayed()
         compose.onNodeWithText("Q3 2026").assertDoesNotExist()

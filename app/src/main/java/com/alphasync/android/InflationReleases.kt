@@ -17,7 +17,7 @@ internal data class InflationReleases(
 )
 
 internal enum class ReleaseCategory(val label: String) {
-    INFLATION("Inflation"), JOBS("Jobs"), GROWTH("Growth"),
+    INFLATION("Inflation"), JOBS("Jobs"), GROWTH("Growth & Spending"),
 }
 
 internal enum class ReleaseFrequency(val id: String) {
