@@ -859,6 +859,7 @@ class StrategyLibraryUiTest {
         compose.onNodeWithText("Average hourly earnings growth").assertIsDisplayed()
         compose.onNodeWithText("Growth & Spending").performClick()
         awaitText("September 2026")
+        list.performScrollToNode(hasText("Real PCE growth"))
         compose.onNodeWithText("Real PCE growth").assertIsDisplayed()
         compose.onNodeWithText("Q3 2026").assertDoesNotExist()
     }
