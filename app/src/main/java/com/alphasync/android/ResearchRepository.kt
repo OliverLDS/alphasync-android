@@ -94,6 +94,21 @@ internal class ResearchRepository(
         },
     )
 
+    val regionalReleases = ReleaseRegion.entries.associateWith { region ->
+        PublishedCatalog(
+            directory = cacheDirectory,
+            key = region.id + "-release-tracker",
+            bundled = { CatalogDocument(region.path, bundled.read(region.path)) },
+            published = if (fixtureOnly) null else ({
+                CatalogDocument(region.path, published.read(region.path))
+            }),
+            parse = { document, isSnapshot ->
+                if (document.path != region.path) throw JSONException("Invalid regional release path")
+                parseRegionalReleases(document.bytes, region, isSnapshot)
+            },
+        )
+    }
+
     val catalog = PublishedCatalog(
         directory = cacheDirectory,
         key = "research-library",

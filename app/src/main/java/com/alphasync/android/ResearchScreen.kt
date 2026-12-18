@@ -72,6 +72,13 @@ internal fun ResearchScreen(
         InflationReleaseScreen(repository.inflationReleases, onBack = close)
         return
     }
+    val region = ReleaseRegion.entries.find { it.path == selectedId }
+    if (region != null) {
+        key(region) {
+            RegionalReleaseScreen(region, repository.regionalReleases.getValue(region), close)
+        }
+        return
+    }
     if (detail != null && plot != null) {
         key(plot.id) {
             ResearchPlotDetail(repository, plot, detail.isSnapshot, saved,
@@ -92,6 +99,13 @@ internal fun ResearchScreen(
             item(key = INFLATION_RELEASES_PATH) {
                 ResearchEntryCard(INFLATION_TRACKER_TITLE, badge = null, subtitle = "Inflation, jobs, growth & spending") {
                     selectedId = INFLATION_RELEASES_PATH
+                }
+            }
+            for (region in ReleaseRegion.entries) {
+                item(key = region.path) {
+                    ResearchEntryCard(region.title, badge = null, subtitle = "Headline inflation · Year over year") {
+                        selectedId = region.path
+                    }
                 }
             }
             when (val result = libraryState) {

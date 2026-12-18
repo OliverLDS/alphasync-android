@@ -356,7 +356,8 @@ class StrategyLibraryUiTest {
         val summary = checkNotNull(pilot.summary)
         compose.setContent { MaterialTheme { AlphaSyncApp(library, ArenaRepository(bundled), research) } }
         compose.onNodeWithText("Research").performClick().assertIsSelected()
-        awaitText(pilot.title)
+        awaitText("Bundled snapshot")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(pilot.title))
         compose.onNodeWithText("Research Library").assertIsDisplayed()
         compose.onAllNodesWithText("Bundled snapshot").assertCountEquals(1)
         compose.onNode(hasText(pilot.title) and hasText("Coverage", substring = true)).assertIsDisplayed()
@@ -401,6 +402,7 @@ class StrategyLibraryUiTest {
         compose.onNode(hasText("Research Library") and heading).assertIsDisplayed()
         researchTab.performClick()
         val legacyTitle = "Federal Reserve Balance-Sheet Mirror Board"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(legacyTitle))
         compose.onNodeWithText(legacyTitle).performClick()
         awaitText("Published SVG chart")
         compose.onNodeWithContentDescription("View full chart").performClick()
@@ -657,7 +659,8 @@ class StrategyLibraryUiTest {
                 MaterialTheme { ResearchScreen(repository) }
             }
         }
-        awaitText("Inflation and Labor Dashboard")
+        awaitText("Bundled snapshot")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
         awaitText("Example core inflation")
         val list = compose.onNode(hasScrollAction())
@@ -744,7 +747,8 @@ class StrategyLibraryUiTest {
                 MaterialTheme { ResearchScreen(repository) }
             }
         }
-        awaitText("Inflation and Labor Dashboard")
+        awaitText("Bundled snapshot")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
         awaitText("90-day reference unavailable")
         compose.onNodeWithText("90-day reference unavailable").assertIsDisplayed()
@@ -817,7 +821,8 @@ class StrategyLibraryUiTest {
         }
         val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
         compose.setContent { MaterialTheme { ResearchScreen(repository) } }
-        awaitText("Inflation and Labor Dashboard")
+        awaitText("Bundled snapshot")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
         awaitText("Change since the anchor")
         val list = compose.onNode(hasScrollAction())
@@ -856,6 +861,34 @@ class StrategyLibraryUiTest {
         awaitText("September 2026")
         compose.onNodeWithText("Real PCE growth").assertIsDisplayed()
         compose.onNodeWithText("Q3 2026").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp")
+    fun regionalTrackersOpenFromResearchWithTheirPublishedStages() {
+        val reads = ConcurrentLinkedQueue<String>()
+        val bundled = AssetSource { path -> reads.add(path); readFixture(path) }
+        val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
+        compose.setContent { MaterialTheme { ResearchScreen(repository) } }
+        compose.onNodeWithText("Europe Release Tracker").performClick()
+        awaitText("November 2026")
+        var list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Flash estimate"))
+        compose.onNodeWithText("Flash estimate").assertExists()
+        list.performScrollToNode(hasText("Regular release"))
+        compose.onNodeWithText("Regular release").assertExists()
+        assertTrue(compose.onAllNodesWithText("3.7%").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("Published · Dec 17, 2026").assertExists()
+        compose.onNodeWithText("‹ Research Library").performClick()
+        compose.onNodeWithText("Asia-Pacific Release Tracker").performClick()
+        awaitText("November 2026")
+        list = compose.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Initial release"))
+        compose.onNodeWithText("0.6%").assertIsDisplayed()
+        list.performScrollToNode(hasText("09:30:00 · Asia/Shanghai"))
+        compose.onNodeWithText("09:30:00 · Asia/Shanghai").assertIsDisplayed()
+        assertEquals(listOf(ReleaseRegion.EUROPE.path, ReleaseRegion.ASIA_PACIFIC.path),
+            reads.filter { it in ReleaseRegion.entries.map(ReleaseRegion::path) })
     }
 
     @Test
@@ -903,7 +936,8 @@ class StrategyLibraryUiTest {
         val bundled = AssetSource { path -> reads.add(path); readFixture(path) }
         val repository = ResearchRepository(bundled, bundled, fixtureOnly = true)
         compose.setContent { MaterialTheme { ResearchScreen(repository) } }
-        awaitText("Inflation and Labor Dashboard")
+        awaitText("Bundled snapshot")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Inflation and Labor Dashboard"))
         compose.onNodeWithText("Inflation and Labor Dashboard").performClick()
         awaitText("Example core inflation")
         assertFalse(reads.any { "/panel-charts/" in it })
